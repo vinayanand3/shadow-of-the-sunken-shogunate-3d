@@ -76,8 +76,20 @@ footer span{white-space:nowrap}
  #touch #art{right:calc(4% + 115px);bottom:calc(6% + 57px)}
  #touch #ring{bottom:calc(6% + 57px)}
  #touch #dash{right:calc(4% + 57px)}
+ #touch #blade{left:calc(6% + 74px);bottom:calc(6% + 111px);height:33px;width:68px;border-radius:18px}
  #touch #sneak{left:6%;bottom:calc(6% + 111px);height:33px;width:68px;border-radius:18px}
  #touch #pause{top:14%}
  .quest{max-width:44vw}
 }
 @media(max-width:520px){#map{bottom:27%}#prompt{bottom:34%;max-width:75%}#boss{top:15%}}
+.health{display:grid;grid-template-columns:100%;grid-template-rows:100%}
+.health>*{grid-area:1/1}
+.chip{background:#ffd574}
+#stun{height:3px;background:#fff6c4;box-shadow:0 0 7px #ffba48;margin-top:3px}
+#speed{position:fixed;inset:0;pointer-events:none;opacity:0;mask-image:radial-gradient(ellipse,transparent 42%,#000 98%);background:repeating-conic-gradient(transparent 0deg 5deg,#fff9 5.06deg 5.17deg,transparent 5.22deg 8deg,#ffebc080 8.08deg 8.16deg,transparent 8.24deg 13deg)}
+footer.battle span:not(.slot){display:none}
+footer.battle span.slot{display:flex;position:relative;background:#081628dd;border:1px solid #cdb78b77;padding:6px 12px 8px;border-radius:3px}
+footer.battle .slot:after{content:"";position:absolute;bottom:0;left:0;height:2px;background:#84d5e3;width:var(--ready)}
+footer.battle .ready:after{background:#ffd786;box-shadow:0 0 6px #ffb741}
+footer.battle .ready kbd,#touch #art.ready{border-color:#ffdc93;color:#ffdf9c}
+@media(min-width:701px) and (max-width:1150px){footer{font-size:11px;gap:8px}footer span{gap:3px}footer:not(.battle) span:nth-child(-n+2){display:none}footer.battle span.slot{padding:4px 6px}}

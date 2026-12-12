@@ -24,7 +24,7 @@ export function spawn(region,index,world,save){
 
 export function hero(save){
   const max=8+Math.floor(save.notes.length/3);
-  return {hp:max,max,energy:100,iframe:0,guard:0,guardDelay:0,attack:0,combo:0,chain:0,sneak:false,heal:0};
+  return {hp:max,max,energy:100,iframe:0,guard:0,guardDelay:0,attack:0,sheathed:false,art:false,combo:0,chain:0,sneak:false,heal:0};
 }
 const toward=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
 export function hit(e,amount,game){
@@ -38,6 +38,7 @@ export function hit(e,amount,game){
 export function strike(g,art=false){
   const {player:h,p,enemies,save}=g;
   if(h.attack>0||(art&&h.energy<50))return;
+  h.sheathed=false;h.art=art;
   h.attack=art?.66:.36;
   h.combo=h.chain>0?(h.combo+1)%3:0;h.chain=.87;
   const targets=enemies.filter(e=>e.hp>0&&(!e.boss||e.active)&&Math.abs(p.y-e.y)<2.3)
@@ -57,6 +58,7 @@ export function strike(g,art=false){
 export function parry(g){
   const h=g.player;
   if(h.guardDelay>0)return;
+  h.sheathed=false;
   h.guard=g.save.assist?.64:.37;h.guardDelay=.84;
   g.effect('guard',g.p);
 }

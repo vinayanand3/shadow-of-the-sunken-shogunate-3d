@@ -59,6 +59,10 @@ export class Journey{
   action(code){
     if(this.grapple)return;
     const h=this.player;
+    if(code==='KeyF'&&!h.attack&&!h.guard){
+      h.sheathed=!h.sheathed;
+      this.effect(h.sheathed?'sheathe':'draw',this.p);
+    }
     if(code==='KeyJ')strike(this);
     if(code==='KeyK')parry(this);
     if(code==='KeyQ')strike(this,true);

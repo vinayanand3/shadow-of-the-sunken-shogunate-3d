@@ -26,6 +26,9 @@ export function sound(){
   function cue(kind){
     if(kind==='bell'||kind==='win'){
       [1,2.01,2.73,4.11,5.42].forEach((n,i)=>tone((kind==='bell'?196:246)*n,4-i*.7,.22/(i+1)));
+    }else if(kind==='draw'||kind==='sheathe'){
+      tone(1220,.29,.09,'triangle',0,kind==='draw'?2610:420);
+      tone(1810,.38,.047,'sine',.18);
     }else if(kind==='warn')tone(610,.32,.19,'sine',0,1220);
     else if(kind==='counter'||kind==='guard')tone(1360,.44,.15,'triangle');
     else if(kind==='art'||kind==='vanish')tone(148,1.15,.21,'triangle',0,822);

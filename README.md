@@ -19,12 +19,15 @@ One year after the flood, Ren returns to ring the bells that never warned the va
 | Move and look | WASD, drag or left/right arrows, scroll to zoom |
 | Jump and dash | Space, Shift |
 | Ring, read, grapple or travel | E |
+| Draw or sheathe Moonfall | F or the touch button |
 | Chain strikes | Hold J |
 | Parry | K when the warning changes from gold to red |
 | Shadow burst | Q with half a blue bar |
 | Toggle stealth | C |
 | Travel map | M |
 | Pause, journal, assist and sound | Esc |
+
+Ren draws automatically when you attack or parry. Gold trails mark his swings, and guardian attacks leave orange trails. A gold strip shows recent damage. The thin bar below a guardian’s health counts down the stun after a parry. Enable reduced motion in your operating system to reduce camera effects.
 
 Touch controls include a left stick, camera drag and action buttons. Rest unseen away from lights to recover health. Every three letters raise maximum health. Assist makes parries easier and reduces guardian damage.
 

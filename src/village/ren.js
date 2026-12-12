@@ -1,3 +1,4 @@
+import {moonfall} from './moonfall.js';
 import {clone} from './vendor/SkeletonUtils.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -46,6 +47,7 @@ export async function createRen(scene,hd,foe=null){
     s:i?1:-1,thigh:rig['Thigh'+key],calf:rig['Calf'+key],foot:rig['Foot'+key],
     arm:rig['Arm'+key],fore:rig['Forearm'+key],hand:rig['Hand'+key]
   }));
+  const costume=foe?null:await moonfall(scene,rig);
   const tails=(foe?[]:[0,1]).map(()=>{
     const geo=new T.PlaneGeometry(1,1,1,24);
     const m=mesh(rig.Spine,geo,hd.scarf,0,.455,.1);
@@ -98,7 +100,7 @@ export async function createRen(scene,hd,foe=null){
       pose(hand,-.19+.1*pump,0,.11*s);
     }
     const attack=combat.attack||0;
-    if(attack||combat.guard||combat.wind){
+    if(foe&&(attack||combat.wind)){
       const cut=Math.sin(Math.min(1,attack/.36)*Math.PI);
       const side=combat.combo===1?-1:1;
       pose(rig.Spine,-lean-.23*cut,side*(attack*3-.59)*1.4);
@@ -106,6 +108,17 @@ export async function createRen(scene,hd,foe=null){
         pose(arm,combat.wind?1.8:combat.guard?1.06:.64+cut*.9,side*(attack*4-.8),s*.32);
         pose(fore,combat.guard?1.4:.72);
       }
+    }
+    if(costume){
+      const u=attack?1-attack/(combat.art?.66:.36):0;
+      const turn=(combat.combo===2?-1:1)*Math.sin(u*tau);
+      const force=Math.sin(u*Math.PI);
+      pose(rig.Spine,-lean-.2*force-(combat.sneak?.32:0),-2.1*twist-.44*turn,-.045*swing+.09*turn);
+      if(attack||combat.guard){
+        pose(rig.ArmL,combat.guard?.58:-.22-.5*force,0,-.48-.42*force);
+        pose(rig.ForearmL,combat.guard?1.03:.87);
+      }
+      costume(dt,combat,run,swing,flight);
     }
     tails.forEach((geo,i)=>{
       const pos=geo.attributes.position;

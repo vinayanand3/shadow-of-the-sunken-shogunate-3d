@@ -1,3 +1,4 @@
+import {spectacle} from './vfx.js';
 import {bake,group,box,unlit} from './art.js';
 import {regions,saveKey,readSave,fresh,distance} from './campaign.js';
 import {letters} from './letters.js';
@@ -38,6 +39,7 @@ const lights=Array.from({length:5},()=>{
 const ren=await createRen(scene,hd).catch(error=>{
   $('section p').textContent='Could not load Ren. Reload to try again.';throw error;
 });
+const vfx=spectacle(scene,ren,camera);
 let g,layer,actors,fx,gate,mode='loading',last=0,zoom=5.1,clock=0,until=0,damage=0;
 let yaw=0,pitch=.105,stickX=0,stickY=0,drag,stickId,cut=0,cutEnd;
 const keys=new Set(),forward=()=>V(Math.sin(yaw),0,-Math.cos(yaw));
@@ -80,7 +82,7 @@ function confirmNew(){
     ['Keep progress',menu],['Start over',()=>load(fresh(),chapter)]]);
 }
 function help(back){
-  screen('Field guide','WASD to move. Drag or use ← → to turn. Scroll to zoom. Space jumps, Shift dashes, E interacts.\n\nHold J to chain strikes. Press K as a gold circle turns red to parry. Q spends half the blue bar for a shadow burst. Dash out of danger or jump over a shockwave.\n\nC toggles stealth. Rest unseen away from lights to heal. Sneak close for a silent strike. M opens the map. Esc pauses. On touchscreens use the matching buttons.',[['Back',back]]);
+  screen('Field guide','WASD to move. Drag or use ← → to turn. Scroll to zoom. Space jumps, Shift dashes, E interacts.\n\nF draws or sheathes Moonfall. Hold J to draw automatically and chain strikes. Press K as a gold circle turns red to parry. Q spends half the blue bar for a shadow burst. Dash out of danger or jump over a shockwave.\n\nC toggles stealth. Rest unseen away from lights to heal. Sneak close for a silent strike. M opens the map. Esc pauses. On touchscreens use the matching buttons.',[['Back',back]]);
 }
 function journal(){
   const found=g.save.notes.slice().sort((a,b)=>a-b);
@@ -143,6 +145,7 @@ const events={
     ['Retry',()=>{g.retry();resume();}],['Toggle assist',()=>{g.save.assist=!g.save.assist;persist(g.save);events.death();}],['Map',()=>{g.retry();mapMenu();}]]);},
   effect(kind,p,radius){
     if(kind==='hurt')damage=1;
+    vfx.event(kind,p,radius,g);
     audio.cue(kind);fx.burst(kind,p,radius);
   }
 };
@@ -160,6 +163,7 @@ async function load(save,done){
       if(o.isSprite&&!shared.has(o.material)){o.material.map?.dispose();o.material.dispose();}
     });
   }
+  vfx.reset();
   layer=group(scene);
   const world=buildVillage(layer,hd,save.region);
   if(!save.region)plant(world,hd);else bake(world.root);
@@ -182,7 +186,7 @@ async function load(save,done){
 
 const canvas=renderer.domElement;
 const down=(...codes)=>Number(codes.some(code=>keys.has(code)));
-const binds={jump:'Space',dash:'ShiftLeft',ring:'KeyE',pause:'Escape',attack:'KeyJ',guard:'KeyK',art:'KeyQ',sneak:'KeyC'};
+const binds={jump:'Space',dash:'ShiftLeft',ring:'KeyE',pause:'Escape',attack:'KeyJ',guard:'KeyK',art:'KeyQ',sneak:'KeyC',blade:'KeyF'};
 function action(code){
   if(mode==='cinema'&&code==='Escape'){cut=0;return;}
   if(mode!=='playing'){
@@ -234,7 +238,7 @@ for(const event of ['pointerup','pointercancel'])addEventListener(event,e=>{
   if(e.pointerId===stickId){stickX=stickY=0;stickId=null;$('#stick div').style.transform='';}
   if(e.pointerId===drag?.id)drag=null;
 });
-const commands=[['WASD','Move'],['Drag','Look'],['Space','Jump'],['Shift','Dash'],['E','Use'],['J','Strike'],['K','Parry'],['Q','Art'],['C','Sneak'],['M','Map'],['Esc','Pause']];
+const commands=[['WASD','Move'],['Drag','Look'],['Space','Jump'],['Shift','Dash'],['E','Use'],['F','Blade'],['J','Strike'],['K','Parry'],['Q','Art'],['C','Sneak'],['M','Map'],['Esc','Pause']];
 for(const [key,label] of commands){
   const span=document.createElement('span'),kbd=document.createElement('kbd');
   kbd.textContent=key;span.append(kbd,label);$('footer').append(span);
@@ -272,12 +276,34 @@ function minimap(){
   ctx.restore();
   ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(150,137);ctx.lineTo(159,160);ctx.lineTo(150,156);ctx.lineTo(141,160);ctx.fill();
 }
+const slots=['Space','Shift','J','K','Q','C'].map(key=>{
+  const cell=$('footer').children[commands.findIndex(c=>c[0]===key)];
+  cell.classList.add('slot');return cell;
+});
+function health(selector,ratio){
+  const fill=$(selector),chip=fill.previousElementSibling;
+  if(fill.dataset.value===String(ratio))return;
+  chip.style.transition=ratio<Number(fill.dataset.value)?'width .45s ease .22s':'none';
+  chip.style.width=fill.style.width=100*ratio+'%';fill.dataset.value=ratio;
+}
 function hud(){
   const {p,world,player:h,save,r}=g;
   const b=g.target,a=g.nearby;
   const touch=matchMedia('(pointer:coarse)').matches;
   $('strong').textContent=r.name;
-  $('#hp').style.width=100*h.hp/h.max+'%';
+  health('#hp',h.hp/h.max);
+  if(h.attack||h.guard||g.dash)g.combatUntil=g.clock+2;
+  const battle=g.arena||g.clock<g.combatUntil||g.enemies.some(e=>e.alert&&e.hp>0);
+  $('footer').classList.toggle('battle',!!battle);
+  const ready=[1-g.dash/.255,1-g.cool/(save.cleared?.81:1.15),1-h.attack/(h.art?.66:.36),1-h.guardDelay/.84,Math.min(h.energy/50,h.attack?0:1),h.sneak?1:0];
+  for(let j=0;j<slots.length;j++){
+    const f=T.MathUtils.clamp(ready[j],0,1);
+    slots[j].style.setProperty('--ready',100*f+'%');
+    slots[j].classList.toggle('ready',f>=1);
+  }
+  $('#art').classList.toggle('ready',h.energy>=50&&!h.attack);
+  const label=h.sheathed?'Draw':'Sheathe';
+  if($('#blade').textContent!==label)$('#blade').textContent=label;
   $('#energy').style.width=h.energy+'%';
   $('#dashbar').style.width=100*(1-g.cool/(save.cleared?.81:1.15))+'%';
   const place = p.z <= r.arena+8 ? r.places.length-1 :
@@ -292,7 +318,8 @@ function hud(){
   $('#boss').hidden=!g.arena;
   if(g.arena){
     $('#boss span').textContent=r.boss+'  ·  '+(g.boss.phase===1?'I':'II');
-    $('#resolve').style.width=(100*g.boss.hp/g.boss.max)+'%';
+    health('#resolve',g.boss.hp/g.boss.max);
+    $('#stun').style.width=(100*g.boss.stun/1.42)+'%';
   }
   const nearGap=!g.index&&Math.abs(Math.abs(p.x)-11)<3.8&&Math.abs(p.z+8)<2;
   const warning=g.enemies.find(e=>e.hp>0&&e.timer>0&&distance(e.target,p)<e.radius);
@@ -320,6 +347,10 @@ function draw(dt){
   const {world,p,player:h}=g;
   clock+=dt;
   const intro=mode==='cinema';
+  if(intro){
+    // Finish the last pose while the simulation is paused for the camera.
+    h.attack=Math.max(0,h.attack-dt);h.guard=Math.max(0,h.guard-dt);
+  }
   if(intro&&g.index===4&&cutEnd===ending)weatherFX.dawn.value=1-cut/3;
   const ahead=forward(),target=p.clone().add(V(0,1.05+.52*T.MathUtils.smoothstep(zoom,2.35,5.1),0));
   const dist=zoom*Math.cos(pitch);
@@ -327,6 +358,7 @@ function draw(dt){
   camera.position.y+=zoom*Math.sin(pitch);
   const crossing=!g.index?T.MathUtils.smoothstep(Math.abs(p.x),3,8)*(1-T.MathUtils.smoothstep(Math.abs(p.x),15,20)):0;
   camera.position.y+=crossing*1.85+(g.arena?2.65:g.index?1.08:0);
+  vfx.update(dt,g,target,ahead);
   const boom=camera.position.clone().sub(target),length=boom.length();
   boom.normalize();
   let clear=length;
@@ -357,9 +389,14 @@ function draw(dt){
   }
   gate.visible=!g.ready;
   ren.root.position.copy(p);ren.root.rotation.y=g.angle;
+  if(h.art&&h.attack){
+    const t=1-h.attack/.66;
+    ren.root.position.y+=.79*Math.sin(Math.PI*t);
+    ren.root.position.addScaledVector(V(-Math.sin(g.angle),0,-Math.cos(g.angle)),.44*Math.sin(Math.PI*t)**2);
+  }
   ren.shadow.visible=g.floor!=null&&!g.grapple;
   ren.animate(clock,dt,g.vel.length(),!g.ground||!!g.grapple,g.dash>0,{...h,floor:g.floor});
-  if(h.sneak)ren.rig.Spine.rotation.x-=.32;
+
   for(const drawEnemy of actors)drawEnemy(clock,dt,camera);
   damage=Math.max(0,damage-dt*2);$('#wound').style.opacity=damage;
   moon.intensity=2.32+weatherFX.dawn.value*1.1+(g.index===4&&clock%8<.13?3.8:0);
@@ -369,7 +406,7 @@ function frame(now){
   requestAnimationFrame(frame);
   if(!g||mode==='loading')return;
   const dt=Math.min(.075,Math.max(0,(now-last)*.001));last=now;
-  if(mode==='panel')return;
+  if(mode==='panel'||vfx.pause(dt))return;
   if(mode==='cinema'){
     cut-=dt;if(cut<=0){cutEnd();return;}
   }else{

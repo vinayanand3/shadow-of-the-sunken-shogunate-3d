@@ -8,7 +8,7 @@
 </head>
 <body>
 <main id="game"></main>
-<div id="shade"></div>
+<div id="speed"></div><div id="shade"></div>
 <header>
   <div class="crest">
     <svg width="56" height="56" viewBox="-30 -30 60 60" fill="#efcd91">
@@ -16,7 +16,7 @@
       <path id="petal" d="M0 -5 Q-12 -14 -3 -21 L0 -18 L3 -21 Q12 -14 0 -5"/>
       <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="3.4"/>
     </svg>
-    <div><strong>Sunken Village</strong><div class="meter health"><div id="hp"></div></div><div class="meter"><div id="energy"></div></div><div id="dashbar"></div></div>
+    <div><strong>Sunken Village</strong><div class="meter health"><div class="chip"></div><div id="hp"></div></div><div class="meter"><div id="energy"></div></div><div id="dashbar"></div></div>
   </div>
   <div class="quest"><small id="watch"></small><span>Ring the village bells</span><div id="bells"><i></i><i></i><i></i></div></div>
 </header>
@@ -25,10 +25,10 @@
 <div id="notice" role="status"></div>
 <div id="wound"></div>
 <div id="status"></div>
-<div id="boss" hidden><span></span><div class="meter health"><div id="resolve"></div></div></div>
+<div id="boss" hidden><span></span><div class="meter health"><div class="chip"></div><div id="resolve"></div></div><div id="stun"></div></div>
 <canvas id="map" width="300" height="300" aria-label="Local map"></canvas>
 <footer></footer>
-<div id="touch"><div id="stick"><div></div></div><button id="dash">Dash</button><button id="jump">Jump</button><button id="ring">Use</button><button id="attack">Strike</button><button id="guard">Parry</button><button id="art">Art</button><button id="sneak">Sneak</button><button id="pause">Ⅱ</button></div>
+<div id="touch"><div id="stick"><div></div></div><button id="dash">Dash</button><button id="jump">Jump</button><button id="ring">Use</button><button id="attack">Strike</button><button id="guard">Parry</button><button id="art">Art</button><button id="blade">Blade</button><button id="sneak">Sneak</button><button id="pause">Ⅱ</button></div>
 <section id="panel"><article><small id="kicker">SHADOW OF THE SUNKEN SHOGUNATE</small><h1>Sunken Village</h1><p>Entering Bellbridge…</p><div id="actions"></div></article></section>
 <script type="module" src="./src/village/game.js"></script>
 </body></html>

@@ -1,7 +1,43 @@
+import {ribbon} from './moonfall.js';
 import * as T from './vendor/three.module.min.js';
 import {group,box,cyl,oval,mesh,limb,unlit,V} from './art.js';
 import {createRen} from './ren.js';
 const gold=0xe7b967,iron=0x20273d;
+// Distinct silhouettes echo the bridge, temple, wings, loom and sun crest.
+function guardian(layer,rig,index){
+  const relic=group(rig.HandR,-.016,.083,0);
+  const ember=unlit(0xff632a),trail=ribbon(layer,true);
+  cyl(relic,iron,0,.36,0,.032,.025,1.16);
+  for(const y of [-.19,.124,.65,.93])cyl(relic,gold,0,y,0,.046,.046,.052);
+  if(index===0){
+    for(let j=0;j<6;j++)cyl(relic,j%2?iron:0x534256,0,.68+j*.076,0,.137,.142,.08,8);
+    for(let j=0;j<4;j++)cyl(relic,j===3?ember:gold,0,.65+j*.16,0,.149,.149,.023,8);
+  }else if(index===1||index===3){
+    for(let i=0;i<3;i++){
+      const halo=mesh(relic,new T.TorusGeometry(.176,.015,6,28),i?gold:ember,0,.974,0);
+      halo.rotation.y=i*1.047;
+    }
+    oval(relic,ember,0,.974,0,.076,.092,.076);
+    if(index===3)for(let j=-1;j<=1;j++)limb(relic,gold,V(0,.75,0),V(j*.21,1.29,0),.053,.002);
+  }else{
+    const n=index===2?5:1;
+    for(let j=0;j<n;j++){
+      const x=(j-(n-1)/2)*.14;
+      limb(relic,0x92a2bc,V(0,.46,0),V(x,1.2-.56*Math.abs(x),0),index===2?.071:.095,.002);
+      limb(relic,ember,V(.063,.48,0),V(x,1.2-.56*Math.abs(x),0),.019,.003);
+    }
+    box(relic,gold,0,.45,0,.38,.05,.1);
+  }
+  return (e,dt)=>{
+    const u=e.timer?1-e.timer/e.duration:e.swipe?1-e.swipe/.36:0;
+    const swing=e.timer?u:e.swipe?1-u:0;
+    const a=[.5,1.2,.25,1.43,.83][index];
+    rig.ArmR.rotation.set(Math.PI+.37+swing*1.65,-a*swing,.34+Math.sin(u*Math.PI)*.35,'ZXY');
+    rig.ForearmR.rotation.x=.83-.49*swing;
+    relic.rotation.set(1.53,.2,1.07-.55*swing,'XZY');
+    trail(relic,!!e.swipe&&e.hp>0,dt,false);
+  };
+}
 export async function enemyModel(layer,hd,e,index){
   const model=await createRen(layer,hd,e),{rig,root}=model;
   const style=e.boss?['warden','abbot','matron','weaver','lord'][index]:e.role;
@@ -18,6 +54,8 @@ export async function enemyModel(layer,hd,e,index){
     }
     mats.push([m,m.emissive.clone()]);
   });
+  const relic=e.boss?guardian(layer,rig,index):null;
+  let fall=0;
   const head=rig.Head,body=rig.Spine;
   const kasa=['monk','abbot','archer','weaver','ronin'].includes(style);
   if(kasa){
@@ -51,14 +89,26 @@ export async function enemyModel(layer,hd,e,index){
   const life=box(bar,unlit(0xff5f49),0,0,.01,1.2,.055,.009);
   const signal=box(bar,unlit(0xffd163),0,.26,0,.18,.18,.018);signal.rotation.z=.785;
   return (clock,dt,camera)=>{
-    root.visible=model.shadow.visible=e.hp>0;
+    if(!e.hp)fall=Math.min(1,fall+dt/(e.boss?1.15:.48));
+    root.visible=model.shadow.visible=fall<1;
+
     warn.visible=e.timer>0&&e.hp>0;
     bar.visible=e.hp>0&&(e.alert>0||e.hp<e.max);
-    if(!root.visible)return;
+    if(!root.visible){relic?.(e,dt);return;}
     root.position.set(e.x,e.y,e.z);root.rotation.y=e.facing;
     model.animate(clock,dt,e.moving?2.6:0,false,false,{floor:e.y,wind:e.timer>0,attack:e.swipe});
     if(e.stun)body.rotation.x=-.89;
-    for(const [mat,c] of mats)mat.emissive.copy(c).addScalar(e.flash*2.6);
+    if(fall){
+      root.rotation.x=-1.48*T.MathUtils.smoothstep(fall,0,.75);
+      root.position.y+=.22*Math.sin(fall*Math.PI)-.35*T.MathUtils.smoothstep(fall,.67,1);
+      root.scale.setScalar(scale*(1-T.MathUtils.smoothstep(fall,.74,1)));
+
+    }
+    relic?.(e,dt);
+    for(const [mat,c] of mats){
+      mat.emissive.copy(c).addScalar(e.flash*2.6);
+      mat.emissive.r+=fall*fall;
+    }
     bar.position.set(e.x,e.y+scale*2.15,e.z);bar.quaternion.copy(camera.quaternion);
     life.scale.x=1.2*e.hp/e.max;life.position.x=(life.scale.x-1.2)*.5;
     signal.visible=warn.visible;
@@ -73,14 +123,14 @@ export async function enemyModel(layer,hd,e,index){
 export function effects(layer){
   const pool=Array.from({length:18},()=>{
     const mat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false});
-    const ring=mesh(layer,new T.RingGeometry(.88,1,46),mat,0,0,0);ring.visible=false;
+    const ring=mesh(layer,new T.RingGeometry(.88,1,46),mat,0,0,0);ring.layers.set(1);ring.visible=false;
     return {ring,life:0};
   });
   let id=0;
   const colors={slash:0xb9eeff,guard:0xffdf85,art:0x5bceff,counter:0xfff8ba,hit:0xffb452,impact:0xff624d,hurt:0xc41525,vanish:0xb092ff,dash:0x5aaaff};
   return {
     burst(kind,p,radius){
-      if(!colors[kind])return;
+      if(!colors[kind]||kind==='slash')return;
       const slot=pool[id++%pool.length],{ring}=slot;
       slot.life=slot.duration=kind==='art'?.49:.27;slot.radius=radius||1.28;
       ring.material.color.setHex(colors[kind]);

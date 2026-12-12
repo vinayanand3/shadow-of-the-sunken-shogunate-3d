@@ -97,7 +97,7 @@ export function weather(scene,renderer,camera){
       obj.geometry.attributes.position.needsUpdate=true;
       obj.position.set(camera.position.x,base,camera.position.z);
     }
-    mirror.copy(camera);mirror.position.y=2*water.position.y-camera.position.y;
+    mirror.copy(camera);mirror.layers.disable(1);mirror.position.y=2*water.position.y-camera.position.y;
     const dir=camera.getWorldDirection(V());dir.y*=-1;mirror.lookAt(dir.add(mirror.position));
     water.visible=rain.visible=petals.visible=false;
     sky.position.copy(mirror.position);
