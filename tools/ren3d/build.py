@@ -6,10 +6,11 @@ import bpy
 import sys
 
 profile=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else 'Ren'
-assert profile in ('Ren','Guard','Pilgrim','Scout')
+assert profile in ('Ren','Guard','Pilgrim','Scout','Ren3')
 heavy=profile=='Guard'
 robe=profile=='Pilgrim'
-hero=profile=='Ren'
+study=profile=='Ren3'
+hero=profile=='Ren' or study
 
 here=Path(__file__).resolve().parent
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -70,6 +71,15 @@ for s,L in [(-1,'L'),(1,'R')]:
     bone('Arm'+L,(s*.203,1.421,0),(s*.203,1.113,0),'Spine')
     bone('Forearm'+L,(s*.203,1.113,0),(s*.203,.857,0),'Arm'+L)
     bone('Hand'+L,(s*.203,.857,0),(s*.203,.71,0),'Forearm'+L)
+    if study:
+        # Same downward local axes as the hands, so curls can be mirrored.
+        for j in range(5):
+            x=s*(.185 if j==4 else .203)
+            z=-.043 if j==4 else -.032+j*.021
+            y=.824 if j==4 else .785
+            key='Digit'+L+str(j)
+            bone(key,(x,y,z),(x,y-.037,z),'Hand'+L)
+            bone(key+'Tip',(x,y-.037,z),(x,y-.078,z),key)
 bpy.ops.object.mode_set(mode='OBJECT')
 rig.display_type='OCTAHEDRAL'
 actor.show_in_front=False
@@ -83,6 +93,14 @@ def blend(a,b,y,h):
 # Each control ring has its own width, depth and center. Subdivision and
 # continuous skin weights carry the surface through bending joints.
 def surface(name,material,rows,weights,sub=1):
+    if study:
+        if name in ('Loose temple strand','Fringe','Flyaway','Coiled lock','Falling lock','Topknot','Cheek fold','Brow','Brow arch','Eye','Upper lid','Lower lid','Iris','Eye glint','Nose bridge','Face wrap','Knee shell'):
+            return
+        # Shift volume away from the waist, keep the upper arms full.
+        if name.startswith(('Fitted undershirt','Sleeve ','Pleated trousers')):
+            rows=[[(x,y+.005*sin(x*48+y*45+z*15),z+.004*sin(55*y+x*27)) for x,y,z in row] for row in rows]
+        if name.startswith(('Paired lacing','Stud','Plate lip','Bound edge','Calf strap','Strap edge','Brow rim','Sash braid','Wrist binding','Puttee','Braid','Charm cap')):
+            sub=0
     n=len(rows[0]);m=len(rows)
     vertices=sum(rows,[])
     faces=[]
@@ -107,6 +125,8 @@ def surface(name,material,rows,weights,sub=1):
             if w>0:
                 group=obj.vertex_groups.get(b) or obj.vertex_groups.new(name=b)
                 group.add([i],w,'REPLACE')
+    if study and name.startswith(('Collar','Lacing','Piping','Guard seam','Hair filament','Stitch','Welt','Glove finger','Split sole','Calf strap','Clasp')):
+        sub=0
     if sub:
         mod=obj.modifiers.new('Tailoring','SUBSURF');mod.levels=mod.render_levels=sub
     obj.modifiers.new('Pose','ARMATURE').object=actor
@@ -219,6 +239,22 @@ for s,L in [(-1,'L'),(1,'R')]:
     for j,(y,r) in enumerate([(1.045,.052),(1.0,.049),(.956,.044),(.912,.038),(.873,.034)]):
         form('Wrist binding '+L,leather,fore,x,[(y+.031,r-.002,r*1.12),(y+.026,r+.002,r*1.12+.003),
             (y-.024,r-.003,r*1.12-.002),(y-.029,r-.006,r*1.12-.008)],.009,.01*(-1)**j,n=16)
+    if study:
+        form('Fingerless glove',ink,hand,x,[(.872,.028,.034),(.85,.03,.034),(.82,.031,.046),(.789,.026,.047),(.773,.019,.04),(.771,.002,.035)],.012)
+        for j in range(5):
+            thumb=j==4
+            z=-.043 if thumb else -.032+j*.021
+            y=.824 if thumb else .785
+            key='Digit'+L+str(j)
+            length=[.081,.088,.083,.069,.07][j]
+            def flex(v):
+                if v[1]>y-.012:return blend(hand,key,y+.001,.013)(v)
+                return blend(key,key+'Tip',y-.037,.011)(v)
+            def digit(t,r):
+                return (x-s*(.013+.031*t if thumb else .009*t*t),y-t*length,z+(-.013 if thumb else .002*(j-1))*t,r*(1.18 if thumb else 1))
+            strand('Glove finger',ink,flex,[digit(-.18,.009),digit(0,.014),digit(.21,.013),digit(.3,.012),digit(.31,.011)])
+            strand('Exposed finger',skin,flex,[digit(.2,.01),digit(.36,.01),digit(.47,.0105),digit(.55,.009),digit(.82,.009),digit(.96,.008),digit(1.02,.003),digit(1.02,.0003)])
+        continue
     oval('Palm '+L,ink,hand,x,.813,0,.032,.061,.046)
     for j in range(4):
         z=-.031+j*.021
@@ -262,7 +298,8 @@ for side,L in [(-1,'L'),(1,'R')]:
         a=.04+u*(2.92 if robe else 2.59)+v*(.102-(.12 if robe else .61)*u*u)
         fluting=.01*sin(23*a+v*2)*v+.004*sin(41*a)
         length=(.61 if robe else .355 if heavy else .31)+.113*cos(a)+.019*sin(4*a)
-        if hero:length*=1.11-.44*u*u+.08*side
+        if study:length=.397+.027*cos(a)
+        elif hero:length*=1.11-.44*u*u+.08*side
         width=.171+.061*min(1,v*3)+v*(.082 if robe else .036)
         depth=.136+.049*min(1,v*4)+v*(.147 if robe else .064)
         return (side*sin(a)*(width+fluting),1.035-length*v,cos(a)*(depth+fluting)+v*v*.024)
@@ -423,9 +460,18 @@ if hero:
     for sign in [-1,1]:
         for s in [-1,1]:
             def strap(u,v):
-                x=s*(.139-.281*v)+.041*(u-.5)
+                x=s*(.139-.281*v)+(.027 if study else .041)*(u-.5)
                 y=1.476-.314*v+s*.018*(u-.5)
                 depth=.086+.063*sin(pi*v)+.009*sin(2*pi*v)-.034*v**5-.70*x*(u-.5)*.041
+                if study:
+                    y=1.476-.314*v-s*.021*(u-.5)
+                    # Fit each side to the tunic cross section and tuck the ends in.
+                    radius=.204-.052*v**2
+                    curve=max(.04,1-(x/radius)**2)**.5
+                    front=sign<0
+                    depth=(.122+.033*sin(pi*v)+.02*sin(2*pi*v)-.015*v)*curve
+                    depth+=.017 if front else .004
+                    return (x,y,sign*(depth+.003*s))
                 return (x,y,sign*(depth+(.021 if sign<0 else .004)+.004*s))
             patch('Chest strap',hide,core,strap,5,18)
             for i in (.05,.95):piping('Strap edge',ink,core,lambda v:strap(i,v),.002)
@@ -454,12 +500,12 @@ if hero:
         def shoulder(u,v):
             a=(u-.5)*2.54
             r=.101+.014*v+.005*cos(8*pi*v)
-            return (s*(.207+r*cos(a)+.019*v),1.463-.178*v-.025*(1-cos(a)),.124*sin(a))
+            return (s*(.207+r*cos(a)+.019*v),1.463-(.215 if study else .178)*v-.025*(1-cos(a)),.124*sin(a))
         anchor=blend('Spine','Arm'+L,1.44,.067)
-        tiles('Shoulder lames',anchor,shoulder,4,[.14,.38,.62,.86])
+        tiles('Shoulder lames',anchor,shoulder,5 if study else 4,[.14,.38,.62,.86])
         piping('Raised shoulder rim',gold,anchor,lambda u:shoulder(u,0),.009)
         def apron(u,v):
-            a=.037+u*2.53-.27*v*u
+            a=.037+u*(2.72 if study else 2.53)-(.05 if study else .27)*v*u
             r=.207+.057*v+.006*cos(8*pi*v)
             return (s*r*sin(a),1.019-.224*v-.013*sin(pi*u),(.176+.077*v)*cos(a)+.015)
         tiles('Skirt lames','Hem'+L,apron,4,[.09,.3,.53,.77,.93])
@@ -493,6 +539,8 @@ if hero:
     for h in (0,.028):
         strand('Leather sling',hide,'Pelvis',[(-.136,1.099-h,-.058,.012),(-.188,1.093-h,-.067,.013),
             (-.245,1.06-h,-.054,.012),(-.228,1.001-h,-.033,.013),(-.155,1.015-h,-.018,.012)],8)
+    if study:
+        exec(compile((here/'study.py').read_text(),'study.py','exec'))
     # Soft pouch, belt loops and bronze charms.
     form('Satchel',hide,'Pelvis',.185,[(1.075,.045,.046),(1.045,.064,.058),(.939,.066,.056),(.924,.053,.051)],.018,n=12)
     form('Satchel flap',leather,'Pelvis',.187,[(1.08,.052,.057),(1.065,.07,.062),(1.012,.069,.063)],.009,n=12)
@@ -506,7 +554,19 @@ if hero:
 # Keep named bones, weights and editable modifiers in the source file.
 bpy.ops.object.select_all(action='DESELECT')
 actor.select_set(True)
+if study:
+    # Save the review pose in the editable scene, keeping the same bind axes.
+    for s,L in [(-1,'L'),(1,'R')]:
+        for part,angle in [('Arm',.41),('Thigh',.086)]:
+            joint=actor.pose.bones[part+L]
+            joint.rotation_mode='XYZ'
+            joint.rotation_euler.z=-s*angle
+        actor.pose.bones['Hand'+L].rotation_mode='XYZ'
+        actor.pose.bones['Hand'+L].rotation_euler.y=-s*.76
 bpy.ops.wm.save_as_mainfile(filepath=str(here/(profile+'.blend')))
+if study:
+    for joint in actor.pose.bones:joint.rotation_euler=(0,0,0)
+    bpy.context.view_layer.update()
 # Apply subdivision only in the game copy. Batch by material on export.
 for ob in list(scene.objects):
     if ob.type!='MESH':continue

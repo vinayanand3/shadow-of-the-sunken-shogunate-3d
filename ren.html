@@ -16,13 +16,19 @@ a,button{background:#efe4cecf;border:1px solid #5e4c3c77;color:inherit;font:15px
 button:hover,a:hover,button[aria-pressed=true]{background:#571d25;color:#fff2d5}
 #status{position:fixed;top:45%;width:100%;text-align:center;pointer-events:none}
 @media(max-width:700px){header{top:2%}footer{justify-content:center;bottom:2%}button,a{padding:9px 11px}small{font-size:9px}}
+#versions{position:fixed;left:50%;top:4%;transform:translateX(-50%);white-space:nowrap}
+#labels{position:fixed;bottom:11%;left:0;width:100%;pointer-events:none}
+#labels small{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 9px;background:#f3ead8e6;border-radius:2px}
+@media(max-width:880px){header small{display:none}footer{justify-content:center;bottom:1%;gap:4px}button,a{padding:9px;font-size:13px}header{top:1%}#versions{top:8%}#labels{bottom:17%}h1{font-size:30px}}
 </style>
 <header><div><small>THE SUNKEN SHOGUNATE</small><h1>Ren</h1></div><a href="./">Play game ↗</a></header>
 <div id="status">Loading the model…</div>
+<nav id="versions" aria-label="Model"><button>In game</button><button aria-pressed="true">Ren 3.0</button><button>Compare</button></nav>
+<div id="labels" hidden><small>IN GAME</small><small>REN 3.0</small></div>
 <footer>
-<nav id="views" aria-label="View"><button aria-pressed="true">Front</button><button>Back</button><button>Portrait</button><button>Rotate</button></nav>
-<nav id="poses" aria-label="Animation"><button aria-pressed="true">Rest</button><button>Ready</button><button>Guard</button><button>Run</button></nav>
+<nav id="views" aria-label="View"><button aria-pressed="true">Front</button><button>Back</button><button>Portrait</button><button>Profile</button><button>Rotate</button></nav>
+<nav id="poses" aria-label="Animation"><button aria-pressed="true">Rest</button><button>Ready</button><button>Guard</button><button>Run</button><button>A-pose</button></nav>
 </footer>
 <script type="importmap">{"imports":{"./src/village/moonfall.js":"./src/village/moonfall.js?v=wrist1"}}</script>
-<script type="module" src="./src/village/portrait.js?v=silk1"></script>
+<script type="module" src="./src/village/portrait.js?v=study1"></script>
 </html>

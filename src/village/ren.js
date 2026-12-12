@@ -9,10 +9,11 @@ const mix=T.MathUtils.lerp;
 const clamp=T.MathUtils.clamp;
 
 const files=new Map();
-export async function createRen(scene,hd,foe=null){
-  const profile=foe?.profile||'ren';
+export async function createRen(scene,hd,foe=null,profile=foe?.profile||'ren'){
+  const study=profile==='ren3';
   if(!files.has(profile)){
     const url=new URL('./'+profile+'.glb?v=silk1',import.meta.url);
+    if(study)url.search='?v=study1';
     files.set(profile,new GLTFLoader().loadAsync(url.href));
   }
   const model=clone((await files.get(profile)).scene);
@@ -87,6 +88,15 @@ export async function createRen(scene,hd,foe=null){
     s:i?1:-1,thigh:rig['Thigh'+key],calf:rig['Calf'+key],foot:rig['Foot'+key],
     arm:rig['Arm'+key],fore:rig['Forearm'+key],hand:rig['Hand'+key]
   }));
+  let curl=0;
+  function fingers(s,L,amount){
+    for(let j=0;j<5;j++){
+      const key='Digit'+L+j;
+      const thumb=j===4;
+      pose(rig[key],0,0,s*(thumb?.08+.39*amount:.04+.033*j+.72*amount));
+      pose(rig[key+'Tip'],0,0,s*(thumb?.11+.41*amount:.19+.035*j+1.21*amount));
+    }
+  }
   const costume=foe?null:await moonfall(scene,rig);
   const tails=(foe?[]:[0,1,2]).map(i=>{
     const geo=new T.PlaneGeometry(1,1,4,24);
@@ -103,7 +113,7 @@ export async function createRen(scene,hd,foe=null){
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
   // Smooth in local joint space. Keep the right hand's solved grip exact.
-  const filters=Object.entries(rig).filter(([key])=>!['ArmR','ForearmR','HandR','Pelvis'].includes(key))
+  const filters=Object.entries(rig).filter(([key])=>!key.startsWith('Digit')&&!['ArmR','ForearmR','HandR','Pelvis'].includes(key))
     .map(([key,b])=>({b,last:b.quaternion.clone(),rate:key.startsWith('Hem')?15:key==='Head'?21:37}));
   let brace=0,coil=0,stride=foe?Math.abs(foe.home.z*.33)%1:0,run=0,flight=0,lunge=0;
   let impact=0,wasAir=false,follow=0,pace=0;
@@ -170,6 +180,7 @@ export async function createRen(scene,hd,foe=null){
       const liftOff=combat.art?force:0;
       const a=mix(hip,s===1?1.31:.12,Math.max(liftOff,flight));
       const k=mix(bend,s===1?1.36:1.08,Math.max(liftOff,flight));
+      if(study)pose(hem,.54*a-.13+.04*follow,-.21*turn,s*(.04+.065*run));
       pose(thigh,a,0,s*mix(.099+.054*brace+.067*coil,.035,run));
       pose(calf,-k);
       pose(foot,k-a-.67*lift*run-.34*flight,s*.12*(1-run),s*.067*(1-run));
@@ -202,6 +213,21 @@ export async function createRen(scene,hd,foe=null){
       else last.copy(b.quaternion);
     }
     costume?.(dt,combat,run,swing,flight);
+    if(combat.sheet){
+      for(const [bone,rotation] of rest)bone.quaternion.copy(rotation);
+      rig.Pelvis.position.set(0,.945,0);
+      for(const {arm,hand,thigh,foot,s} of pairs){
+        pose(arm,0,0,s*.41);
+        if(study)pose(hand,0,-s*.76,0);
+        pose(thigh,0,0,s*.086);
+        pose(foot,0,s*.18,s*.086);
+      }
+    }
+    if(study){
+      curl=T.MathUtils.damp(curl,combat.sheathed?0:1,18,dt);
+      fingers(1,'R',curl);
+      fingers(-1,'L',curl*(1-.62*run));
+    }
     tails.forEach((geo,i)=>{
       const pos=geo.attributes.position;
       for(let k=0;k<=24;k++){
@@ -209,6 +235,13 @@ export async function createRen(scene,hd,foe=null){
         for(let side=0;side<5;side++){
           const w=(side/4-.5)*(i?.033:.122)*(1-.23*u);
           const length=(i===1?.37:i===2?.28:.58)-[0,.05,.028,.072,.019][side]*u**8;
+          if(study){
+            const wind=run+.09*Math.sin(wave);
+            pos.setXYZ(k*5+side,(i===1?-1:1)*u*(i?.056:.22)+w+u*.21*wind,
+              -u*length*(.82-.58*run)+.021*u*Math.sin(wave),
+              u*(.12+.54*run)+(i?.065:.115)*Math.sin(u*2.6)+w*.36);
+            continue;
+          }
           pos.setXYZ(k*5+side,u*(-length+.068*Math.cos(wave)+.28*follow),
             u*(.061*Math.sin(wave)-(i===1?.066:i===2?.174:.23)+run*.08)-lean*u*.45+w,
             u*((i?.24:.39)+run*.43+.15*lunge)+w*.35);

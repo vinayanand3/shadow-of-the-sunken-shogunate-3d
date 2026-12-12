@@ -8,11 +8,18 @@ const joints=['Pelvis','Lumbar','Spine','Head','Ponytail'];
 for(const side of ['L','R']){
   for(const part of ['Hem','Thigh','Calf','Foot','Arm','Forearm','Hand'])joints.push(part+side);
 }
-for(const name of ['ren','guard','pilgrim','scout']){
+for(const name of ['ren','guard','pilgrim','scout','ren3']){
   const file=await readFile(new URL('../src/village/'+name+'.glb',import.meta.url));
   const glb=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'');
   const root=glb.scene;
-  for(const joint of joints)assert.ok(root.getObjectByName(joint)?.isBone,name+' missing '+joint);
+  const required=[...joints];
+  if(name==='ren3')for(const side of ['L','R'])for(let j=0;j<5;j++){
+    const finger='Digit'+side+j;
+    required.push(finger,finger+'Tip');
+    assert.equal(root.getObjectByName(finger)?.parent.name,'Hand'+side);
+    assert.equal(root.getObjectByName(finger+'Tip')?.parent.name,finger);
+  }
+  for(const joint of required)assert.ok(root.getObjectByName(joint)?.isBone,name+' missing '+joint);
   const point=new Vector3();
   let count=0;
   root.updateMatrixWorld(true);
@@ -33,5 +40,5 @@ for(const name of ['ren','guard','pilgrim','scout']){
     }
   });
   assert.ok(count>0);
-  console.log(name,joints.length,'joints,',count,'weighted vertices');
+  console.log(name,required.length,'joints,',count,'weighted vertices');
 }

@@ -2,7 +2,7 @@
 
 **[Play the campaign on GitHub Pages](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/)** in a WebGL 2 browser.
 
-[Inspect Ren in 3D](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/ren.html) with a rotating view, portrait close-up and four animation previews. Drag to turn him and scroll to zoom.
+[Inspect Ren in 3D](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/ren.html) or [compare the campaign model with the Ren 3.0 study](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/ren.html#compare) from the front, back or profile. Both models share the same camera and animation controls. Drag to turn him and scroll to zoom.
 
 One year after the flood, Ren returns to ring the bells that never warned the valley. This standalone Three.js adaptation of the [HD game](https://github.com/vinayanand3/shadow-of-the-sunken-shogunate) condenses its locations into five connected chapters. Each has three bells and a guardian. Recover all twelve Drowned Letters for an additional epilogue.
 
