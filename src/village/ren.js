@@ -8,10 +8,14 @@ const tau=2*Math.PI;
 const mix=T.MathUtils.lerp;
 const clamp=T.MathUtils.clamp;
 
-let rigFile;
+const files=new Map();
 export async function createRen(scene,hd,foe=null){
-  rigFile??=new GLTFLoader().loadAsync(new URL('./ren.glb?v=4e6b16f',import.meta.url).href);
-  const model=clone((await rigFile).scene);
+  const profile=foe?.profile||'ren';
+  if(!files.has(profile)){
+    const url=new URL('./'+profile+'.glb?v=silk1',import.meta.url);
+    files.set(profile,new GLTFLoader().loadAsync(url.href));
+  }
+  const model=clone((await files.get(profile)).scene);
   const root=group(scene);
   root.add(model);
   const surfaces={Linen:hd.linen,Hakama:hd.pants,Leather:hd.leather,Sash:hd.sash,
@@ -23,11 +27,42 @@ export async function createRen(scene,hd,foe=null){
     obj.frustumCulled=false;
     const source=obj.material;
     const m=surfaces[source.name]?.clone()||new T.MeshPhongMaterial({color:source.color,shininess:14,specular:0x171725});
-    if(source.name==='Linen')m.color.setHex(0xe2e0ff);
-    if(source.name==='Hakama')m.color.setHex(0xbebed4);
+    m.name=source.name;
+    if(source.name==='Linen'){
+      m.color.setHex(0x64779a);m.emissive.setHex(0x050917);
+    }
+    if(source.name==='Brass'||source.name==='Silver thread'){
+      m.specular.setHex(0xffdf96);m.shininess=46;
+      m.emissive.copy(source.color).multiplyScalar(.18);
+    }
+    if(source.name==='Night lacquer'){
+      m.specular.setHex(0x7483a3);m.shininess=31;
+    }
+    if(source.name==='Hakama')m.color.setHex(0x758cba);
+    const brocade=['Indigo','Linen','Silk'].includes(source.name);
+    if(brocade)m.defines={...m.defines,BROCADE:1};
     m.side=T.DoubleSide;
     m.onBeforeCompile=shader=>{
+      if(brocade){
+        shader.vertexShader='varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\ncloth=position;');
+        shader.fragmentShader='varying vec3 cloth;\n'+shader.fragmentShader;
+      }
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #ifdef BROCADE
+          // Repeating scalloped embroidery in bind space follows the skin.
+          vec2 p=vec2(cloth.x+.4*cloth.z,cloth.y)*18.;
+          float aa=max(.016,fwidth(p.x)+fwidth(p.y));
+          float stitch=0.;
+          for(int i=0;i<2;i++){
+            vec2 q=vec2(fract(p.x+.5*float(i))-.5,fract(p.y+.42*float(i)));
+            float d=length(q);
+            float ring=abs(fract(d*8.)-.5);
+            stitch+=step(d,.52)*(1.-smoothstep(.05,.13+aa,ring));
+          }
+          outgoingLight*=.92+.46*stitch*(1.-smoothstep(.10,.33,aa));
+          outgoingLight+=vec3(.006,.012,.022)*stitch*(1.-smoothstep(.10,.33,aa));
+        #endif
         float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         outgoingLight+=vec3(.13,.23,.4)*edge*smoothstep(-.45,.8,normal.y+.65*normal.x);
         #include <opaque_fragment>
@@ -59,14 +94,33 @@ export async function createRen(scene,hd,foe=null){
   }));
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
-  let brace=0,coil=0,stride=0,run=0,flight=0,lunge=0;
+  // Smooth in local joint space. Keep the right hand's solved grip exact.
+  const filters=Object.entries(rig).filter(([key])=>!['ArmR','ForearmR','HandR','Pelvis'].includes(key))
+    .map(([key,b])=>({b,last:b.quaternion.clone(),rate:key.startsWith('Hem')?15:key==='Head'?21:37}));
+  let brace=0,coil=0,stride=foe?Math.abs(foe.home.z*.33)%1:0,run=0,flight=0,lunge=0;
+  let impact=0,wasAir=false,follow=0,pace=0;
+  const spots=pairs.map(({foot})=>{
+    const spot=shadow.clone();spot.material=shadow.material.clone();spot.scale.set(.39,.45,1);
+    scene.add(spot);
+    return {spot,foot};
+  });
+  const gait=profile==='guard'?.84:profile==='pilgrim'?.93:1;
+  const phaseOffset=foe?foe.home.x*.73+foe.home.z:0;
   function animate(t,dt,speed,air,dash,combat={}){
-    run=T.MathUtils.damp(run,Math.min(speed/4.6,1),18,dt);
+    if(!dt){run=flight=pace=impact=brace=coil=lunge=follow=0;wasAir=air;}
+    if(wasAir&&!air)impact=.105;
+    wasAir=air;
+    impact*=Math.exp(-dt*11);
+    pace=T.MathUtils.damp(pace,dash?0:Math.min(speed/root.scale.y,5.4),19,dt);
+    run=T.MathUtils.damp(run,Math.min(pace/2.08,1),20,dt);
+    const sprint=T.MathUtils.smoothstep(pace,1.85,5.3);
+    const stepLength=mix(1.28,2.72,sprint)*gait;
+    const contact=mix(.49,.26,sprint);
     flight=T.MathUtils.damp(flight,Number(air),19,dt);
     lunge=T.MathUtils.damp(lunge,Number(dash),24,dt);
-    stride=(stride+Math.min(speed,5.4)*dt/2.72)%1;
-    const swing=Math.cos(tau*(stride+.09))*run;
-    const breath=Math.sin(t*2.6+(foe?foe.home.x*.73+foe.home.z:0));
+    stride=(stride+pace*dt/stepLength*(1-.82*flight))%1;
+    const swing=Math.cos(tau*(stride+.12))*run*(.58+.42*sprint);
+    const breath=Math.sin(t*2.42*gait+phaseOffset);
     const attack=combat.attack||0;
     const u=attack?1-attack/(combat.art?.66:.36):0;
     const force=Math.sin(Math.PI*u);
@@ -75,31 +129,40 @@ export async function createRen(scene,hd,foe=null){
     brace=T.MathUtils.damp(brace,combat.guard||combat.wind||combat.sneak?1:0,12,dt);
     coil=T.MathUtils.damp(coil,force,23,dt);
     const settle=(1-run)*(.008*breath+.009*Math.sin(t*1.32));
-    const height=mix(.892+.003*breath,.856-.034*Math.cos(2*tau*(stride-.13)),run)-.136*lunge-.068*brace-.072*coil;
+    const height=mix(.901+.004*breath,.892-.041*sprint-(.014+.017*sprint)*Math.cos(2*tau*(stride-contact/2)),run)
+      -.118*lunge-.074*brace-.065*coil-impact;
     rig.Pelvis.position.set(.017*(1-run)+.028*swing+settle+.034*turn,height,-.043*coil);
     const twist=.145*swing-(.145+.065*brace)*(1-run)+.12*turn;
     pose(rig.Pelvis,0,twist,.018*swing);
-    const lean=.119+.28*run+.46*lunge+.06*brace-.015*breath;
-    pose(rig.Spine,-lean+.009*breath,-2.1*twist,-.045*swing);
+    const lean=.122+(.09+.19*sprint)*run+.42*lunge+.07*brace-.016*breath+impact*1.24;
+    follow=T.MathUtils.damp(follow,turn,9,dt);
+    pose(rig.Lumbar,-lean*.32,.21*turn-.3*twist,-settle*2);
+    const back=lean*.68;
+    pose(rig.Spine,-back+.009*breath,-2.1*twist,-.045*swing);
     pose(rig.Head,lean*.84,.95*twist+.048*Math.sin(t*1.42)-.47*turn,.026*swing-.07*turn);
-    pose(rig.Ponytail,.1*Math.sin(t*3.3)+.18*swing+.25*run,.18*Math.cos(t*2.3));
+    pose(rig.Ponytail,-.13*Math.sin(t*3.3)+.23*swing-.35*run-.42*lunge+impact*3.4,
+      .16*Math.cos(t*2.3)+.63*follow,-.25*follow);
 
     for(const {s,thigh,calf,foot,arm,fore,hand} of pairs){
       // During contact the ankle moves backwards at ground speed. During
       // recovery the heel lifts before the foot swings past the other leg.
       const phase=(stride+(s===1?.5:0))%1;
-      const u=clamp((phase-.26)/.74,0,1);
+      const u=clamp((phase-contact)/(1-contact),0,1);
       const lift=Math.sin(Math.PI*u);
-      const forward=phase<.26?.354-2.72*phase:-.353+.707*(1-Math.cos(u*Math.PI))*.5-.19*Math.sin(tau*u);
+      const span=stepLength*contact;
+      const forward=phase<contact?span*.5-stepLength*phase:-span*.5*Math.cos(u*Math.PI)-.093*(1+sprint)*Math.sin(tau*u);
       const reach=mix(s*(.123+.063*brace+.097*coil)-.043*coil,forward,run);
-      const rise=height-.08-run*lift*lift*(.36+.16*Math.cos(Math.PI*u));
+      const rise=height-.08-run*lift*lift*(.14+.22*sprint+.14*Math.cos(Math.PI*u));
+      const hem=rig[s<0?'HemL':'HemR'];
+      pose(hem,-.043-.19*run-.23*lunge-.13*flight+.42*reach+.07*Math.sin(t*3+phaseOffset+s)+.14*s*follow,
+        -.21*turn,s*(.016+.048*run+.047*coil));
       const length=clamp(Math.hypot(reach,rise),.16,.8649);
       const bend=Math.acos(clamp((length*length-.445**2-.42**2)/(2*.445*.42),-1,1));
       const hip=Math.atan2(reach,rise)+Math.atan2(.42*Math.sin(bend),.445+.42*Math.cos(bend));
       const liftOff=combat.art?force:0;
       const a=mix(hip,s===1?1.31:.12,Math.max(liftOff,flight));
       const k=mix(bend,s===1?1.36:1.08,Math.max(liftOff,flight));
-      pose(thigh,a,0,s*mix(.126+.054*brace+.067*coil,.035,run));
+      pose(thigh,a,0,s*mix(.099+.054*brace+.067*coil,.035,run));
       pose(calf,-k);
       pose(foot,k-a-.67*lift*run-.34*flight,s*.12*(1-run),s*.067*(1-run));
       const pump=-s*swing;
@@ -111,36 +174,48 @@ export async function createRen(scene,hd,foe=null){
     if(foe&&(attack||combat.wind)){
       const cut=Math.sin(Math.min(1,attack/.36)*Math.PI);
       const side=combat.combo===1?-1:1;
-      pose(rig.Spine,-lean-.23*cut,side*(attack*3-.59)*1.4);
+      const wind=combat.wind?combat.wind:0;
+      pose(rig.Spine,-back-.23*cut,side*(wind*.51+.51*Math.cos(u*Math.PI)*Number(attack>0)));
       for(const {s,arm,fore} of pairs){
-        pose(arm,combat.wind?1.8:combat.guard?1.06:.64+cut*.9,side*(attack*4-.8),s*.32);
+        pose(arm,combat.wind ? .42+wind*1.18 : .64+cut*.9,side*(attack*4-.8),s*.32);
         pose(fore,combat.guard?1.4:.72);
       }
     }
     if(costume){
-
-      pose(rig.Spine,-lean-.16*force-.19*(combat.sneak?brace:0),-2.1*twist+.55*turn,-.045*swing+.12*turn);
+      pose(rig.Spine,-back-.16*force-.19*(combat.sneak?brace:0),-2.1*twist+.55*turn,-.045*swing+.12*turn);
       if(attack||combat.guard){
         pose(rig.ArmL,combat.guard?.58:-.22-.5*force,0,-.48-.42*force);
         pose(rig.ForearmL,combat.guard?1.03:.87);
       }
-      costume(dt,combat,run,swing,flight);
+
     }
+    for(const {b,last,rate} of filters){
+      if(dt>0)b.quaternion.copy(last.slerp(b.quaternion,1-Math.exp(-rate*dt)));
+      else last.copy(b.quaternion);
+    }
+    costume?.(dt,combat,run,swing,flight);
     tails.forEach((geo,i)=>{
       const pos=geo.attributes.position;
       for(let k=0;k<=24;k++){
         const u=k/24,wave=u*7-t*5+i*.81;
         for(let side=0;side<2;side++){
           const w=(side-.5)*(.105-.059*u);
-          pos.setXYZ(k*2+side,-u*(.74-i*.24)+u*.089*Math.cos(wave),
+          pos.setXYZ(k*2+side,-u*(.58-i*.19)+u*.104*Math.cos(wave)+u*.34*follow,
             u*(.095*Math.sin(wave)-.29+run*.08-i*.17)-lean*u*.55+w,
-            u*(.4+run*.55)+w*.35);
+            u*(.44+run*.57+.19*lunge)+w*.35);
         }
       }
       pos.needsUpdate=true;geo.computeVertexNormals();
     });
     shadow.position.set(root.position.x,(combat.floor??0)+.035,root.position.z);
+    for(const {spot,foot} of spots){
+      spot.visible=shadow.visible;
+      if(!spot.visible)continue;
+      foot.getWorldPosition(spot.position);
+      spot.material.opacity=clamp(1.23-3.3*(spot.position.y-shadow.position.y),0,1);
+      spot.position.y=shadow.position.y+.002;
+    }
   }
   animate(0,0,0,false,false);
-  return {root,animate,shadow,rig};
+  return {root,animate,shadow,rig,hideFeet(){for(const {spot} of spots)spot.visible=false;}};
 }

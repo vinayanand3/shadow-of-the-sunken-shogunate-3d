@@ -41,11 +41,11 @@ The game uses moving lights and animated gold arcs for Ren’s attacks. Desktop 
 
 Run `python3 tools/serve.py` from the project root and open [localhost](http://127.0.0.1:8000/). The repository includes the runtime, models and artwork. GitHub Pages serves the root of main directly.
 
-Run `node tools/campaign-check.mjs` with Node 24 to simulate the complete route, including traversal, bells, letters and duels.
+Run `node tools/rig-check.mjs` to check all character skins and joints. Run `node tools/campaign-check.mjs` with Node 24 to simulate the complete route, including traversal, bells, letters and duels.
 
 ## Project files
 
 - [Campaign](src/village/campaign.js), [journey](src/village/journey.js) and [combat](src/village/combat.js) define progression and encounters.
 - [World](src/village/village.js), [weather](src/village/weather.js) and [HD artwork](src/assets/) supply the scenery and lighting.
-- [Ren](src/village/ren.js) and [actors](src/village/actors.js) share a rig. The [Blender source and build instructions](tools/ren3d/) are included.
+- [Ren](src/village/ren.js) and [actors](src/village/actors.js) use three distinct Blender models with a shared skeleton layout. The [Blender source and build instructions](tools/ren3d/) are included.
 - Three.js r170 and its bundled utilities are distributed under the [MIT license](src/village/vendor/LICENSE).

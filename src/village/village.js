@@ -1,3 +1,4 @@
+import {valley} from './valley.js';
 import {regions,terrain,deckAt,links} from './campaign.js';
 import {turned} from './hd.js';
 import * as T from './vendor/three.module.min.js';
@@ -74,6 +75,15 @@ export function buildVillage(scene,hd,index=0){
         for(const edge of [-1,1])box(g,hd.post,s*a*.49,y+1.5,edge*a*.38,.19,3,.21);
         box(g,dark,s*a*.5,y+1.5,0,.1,3,a*.76);
         box(g,dark,0,y+1.25,s*a*.4,a,.19,.2);
+      }
+      // Cantilevered galleries break up the square walls of the upper floors.
+      if(l>0){
+        for(const side of [-1,1]){
+          const z=side*(a*.38+.46);
+          box(g,hd.rail,0,y+1.38,z,a+.83,.14,.91);
+          box(g,hd.rail,0,y+1.91,z+side*.36,a+.82,.068,.086);
+          for(let j=-4;j<=4;j++)box(g,hd.post,j*(a+.72)/8,y+1.65,z+side*.36,.058,.62,.058);
+        }
       }
       roof(g,y+3,a+1.6,a*.76+1.65,1.43);
     }
@@ -356,5 +366,6 @@ export function buildVillage(scene,hd,index=0){
     box(object,redBanner,0,0,.03,.09,.44,.01);
     return {x,y,z,id,object};
   });
+  valley(root,hd,index,arena,level);
   return {root,posts,floors,bells,lamps,post,rings,notes};
 }

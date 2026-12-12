@@ -3,6 +3,13 @@ from pathlib import Path
 from math import sin,cos,pi
 from mathutils import Vector
 import bpy
+import sys
+
+profile=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else 'Ren'
+assert profile in ('Ren','Guard','Pilgrim')
+heavy=profile=='Guard'
+robe=profile=='Pilgrim'
+hero=profile=='Ren'
 
 here=Path(__file__).resolve().parent
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -18,7 +25,11 @@ def mat(name,c):
     shader.inputs["Base Color"].default_value=m.diffuse_color
     shader.inputs["Roughness"].default_value=.68
     return m
-navy=mat('Indigo','22253a')
+navy=mat('Indigo','273956')
+lacquer=mat('Night lacquer','202b43')
+silk=mat('Silk','40567b')
+pale=mat('Silver thread','bec9ce')
+cord=mat('Kumihimo','ac2830')
 ink=mat('Ink','101322')
 linen=mat('Linen','cdb28a')
 edge=mat('Binding','76604d')
@@ -32,7 +43,7 @@ glint=mat('Hair sheen','292c44')
 skin=mat('Face','c98964')
 white=mat('Eyes','dbded8')
 iris=mat('Iris','354252')
-gold=mat('Brass','b48b51')
+gold=mat('Brass','da9952')
 canvas=mat('Canvas','8f7557')
 
 rig=bpy.data.armatures.new('Ren skeleton')
@@ -46,10 +57,13 @@ def bone(name,p,q,parent=None):
     b.head=xyz(p);b.tail=xyz(q)
     if parent:b.parent=rig.edit_bones[parent]
 bone('Pelvis',(0,.945,0),(0,1.055,0))
-bone('Spine',(0,1.055,0),(0,1.42,0),'Pelvis')
+bone('Lumbar',(0,1.055,0),(0,1.25,0),'Pelvis')
+# Overlapping origins preserve the sockets for the scarf and scabbard.
+bone('Spine',(0,1.055,0),(0,1.42,0),'Lumbar')
 bone('Head',(0,1.51,0),(0,1.735,0),'Spine')
 bone('Ponytail',(0,1.73,.092),(0,1.77,.27),'Head')
 for s,L in [(-1,'L'),(1,'R')]:
+    bone('Hem'+L,(s*.11,1.035,0),(s*.11,.68,0),'Pelvis')
     bone('Thigh'+L,(s*.091,.945,0),(s*.091,.5,0),'Pelvis')
     bone('Calf'+L,(s*.091,.5,0),(s*.091,.08,0),'Thigh'+L)
     bone('Foot'+L,(s*.091,.08,0),(s*.091,.04,-.18),'Calf'+L)
@@ -124,23 +138,26 @@ def strand(name,ma,b,points,n=8):
         rows.append([tuple(Vector(point)+r*(side*sin(i*2*pi/n)+normal*cos(i*2*pi/n))) for i in range(n)])
     return surface(name,ma,rows,b)
 
-core=blend('Spine','Pelvis',1.06,.105)
+def core(v):
+    if v[1] < 1.13:return blend('Lumbar','Pelvis',1.05,.08)(v)
+    return blend('Spine','Lumbar',1.24,.11)(v)
 form('Wrap tunic',linen,core,0,[
  (1.535,.052,.057),(1.51,.095,.08),(1.454,.212,.101),
- (1.414,.224,.124,-.008),(1.352,.205,.14,-.012),(1.277,.177,.116),
- (1.208,.151,.101),(1.169,.155,.105),(1.15,.163,.109),
+ (1.414,.211,.13,-.008),(1.352,.197,.143,-.012),(1.297,.175,.124),(1.254,.158,.114),
+ (1.208,.148,.104),(1.169,.145,.105),(1.15,.149,.109),
  (1.138,.148,.099),(1.121,.158,.108),(1.076,.139,.099),(1.01,.142,.104)],.022,n=40)
 form('Under collar',ink,'Spine',0,[(1.6,.068,.068),(1.5,.074,.079),(1.436,.13,.09)])
 for i in range(3):
     y=1.11-i*.034
     form('Obi',leather if i==1 else sash,core,0,[(y+.023,.15,.11),(y+.021,.16,.12),(y-.016,.165,.12),(y-.025,.149,.108)],.009,.008*(-1)**i)
-form('Split coat',pants,'Pelvis',0,[(1.04,.146,.106),(.99,.165,.125),(.943,.203,.149),(.9,.215,.158),(.873,.221,.16)],.036,.023)
-form('Jacket skirt',canvas,'Pelvis',0,[(1.053,.155,.118),(.998,.18,.133),(.972,.193,.143),(.933,.214,.162),(.921,.219,.162)],.044,-.019)
+form('Trouser yoke',pants,'Pelvis',0,[(1.045,.146,.106),(.997,.161,.116),(.95,.174,.126),
+    (.903,.162,.108),(.875,.132,.095),(.845,.077,.072),(.829,.019,.038),(.825,.001,.002)],.044,.005)
+form('Jacket skirt',linen if robe else navy,'Pelvis',0,[(1.053,.155,.118),(.998,.174,.132),(.977,.182,.134),(.963,.175,.128)],.035,-.012)
 form('Waist piping',edge,'Pelvis',0,[(1.051,.16,.119),(1.041,.171,.129),(1.031,.169,.127)],.01,.004)
 for s in [-1,1]:
     # Cloth binding follows the curve of the back and chest.
     strand('Crossed binding',edge,core,[(s*.129,1.477,.066,.014),(s*.102,1.413,.103,.018),(s*.04,1.342,.132,.017),(-s*.03,1.277,.121,.017),(-s*.1,1.21,.084,.017),(-s*.14,1.133,.05,.017)],10)
-    strand('Collar trim',edge,'Spine',[(s*.105,1.485,-.074,.014),(s*.074,1.426,-.131,.014),(0,1.319,-.153,.012),(-s*.119,1.16,-.076,.009)])
+
 oval('Knot',sash,'Pelvis',.128,1.063,.081,.047,.041,.041)
 for i in range(2):
     strand('Sash end',leather,'Pelvis',[(.134,1.06,.089,.021),(.16,.999,.103,.022),(.176+i*.034,.933,.087,.021),(.178+i*.04,.812+i*.058,.081,.013)])
@@ -156,17 +173,17 @@ for s,L in [(-1,'L'),(1,'R')]:
         if v[1]<.19:return blend(calf,foot,.079,.05)(v)
         return blend(thigh,calf,.5,.076)(v)
     form('Pleated trousers '+L,pants,lower,x,[
-      (1.006,.053,.082),(.948,.091,.124),(.884,.107,.137,.012),
-      (.811,.108,.132),(.734,.104,.12,-.013),(.665,.091,.11),(.645,.102,.117),(.62,.076,.092,-.014),
-      (.599,.091,.104),(.568,.074,.084),(.543,.081,.079),
+      (1.006,.053,.082),(.948,.091,.124),(.884,.099,.129,.012),
+      (.811,.1,.119),(.734,.091,.11,-.013),(.665,.085,.099),(.645,.091,.11),(.62,.076,.092,-.014),
+      (.599,.083,.096),(.568,.074,.084),(.543,.081,.079),
       (.511,.066,.068),(.476,.064,.066),(.453,.058,.055)],.064,.014,n=36)
     form('Knee wrap '+L,ink,lower,x,[(.537,.086,.099),(.526,.088,.101),(.483,.077,.085),(.451,.066,.069),(.434,.063,.067)],.012,.009)
     form('Knee edging '+L,edge,lower,x,[(.457,.067,.07),(.449,.069,.072),(.443,.065,.069)],.0,.008)
     form('Shin guard '+L,navy,lower,x,[(.592,.071,.071),(.522,.071,.077,-.007),
-      (.488,.067,.073,-.006),(.447,.058,.06),(.38,.065,.074,.013),
+      (.488,.067,.073,-.006),(.447,.058,.06),(.39,.062,.074,.013),(.351,.061,.075,.018),
       (.302,.056,.066,.014),(.208,.04,.048,.009),(.113,.034,.044),(.055,.04,.042)])
     for j,(y,r,z) in enumerate([(.41,.065,.01),(.358,.066,.012),(.307,.06,.014),(.256,.054,.012),(.205,.047,.01),(.155,.042,.005),(.108,.041,0)]):
-        form('Puttee '+L,leather,calf,x,[(y+.034,r,r*1.13,z),(y+.029,r+.004,r*1.13+.005,z),
+        form('Puttee '+L,navy if j%3 else leather,calf,x,[(y+.034,r,r*1.13,z),(y+.029,r+.004,r*1.13+.005,z),
              (y-.027,r-.001,r*1.13-.002,z),(y-.033,r-.005,r*1.13-.007,z)],.01,.012*(-1)**j,n=16)
     form('Tabi '+L,ink,foot,x,[(.128,.032,.039),(.092,.044,.062,-.006),(.066,.048,.086,-.024),
        (.05,.056,.125,-.062),(.038,.057,.141,-.076),(.016,.056,.142,-.076),(.009,.049,.134,-.076)])
@@ -175,13 +192,13 @@ for s,L in [(-1,'L'),(1,'R')]:
     x=s*.203
     arm,fore,hand='Arm'+L,'Forearm'+L,'Hand'+L
     def upper(v):
-        if v[1]>1.28:return blend('Spine',arm,1.48,.082)(v)
+        if v[1]>1.28:return blend('Spine',arm,1.442,.082)(v)
         if v[1]<.96:return blend(fore,hand,.86,.05)(v)
         return blend(arm,fore,1.113,.06)(v)
-    form('Fitted undershirt '+L,navy,upper,x,[(1.407,.03,.045),(1.377,.058,.069),
-      (1.292,.055,.065),(1.236,.055,.068,-.004),(1.182,.046,.056),
-      (1.131,.039,.046,.007),(1.106,.038,.043,.009),(1.047,.047,.056),
-      (.97,.039,.047),(.87,.027,.034),(.823,.023,.031)])
+    form('Fitted undershirt '+L,ink,upper,x,[(1.407,.03,.045),(1.377,.058,.069),
+      (1.292,.055,.065),(1.236,.062,.07,-.004),(1.182,.046,.056),
+      (1.131,.047,.053,.007),(1.106,.04,.046,.009),(1.047,.05,.058),
+      (.97,.039,.047),(.87,.027,.034),(.823,.024,.033)])
     form('Sleeve '+L,linen,upper,x,[(1.469,.001,.001),(1.468,.036,.057),(1.454,.069,.09),
       (1.414,.083,.094),(1.363,.076,.084),(1.327,.065,.077),
       (1.302,.075,.082),(1.272,.071,.084),(1.261,.067,.08)],.04,.006)
@@ -197,7 +214,7 @@ for s,L in [(-1,'L'),(1,'R')]:
     oval('Palm '+L,ink,hand,x,.813,0,.032,.061,.046)
     for j in range(4):
         z=-.031+j*.021
-        tip=.746+abs(j-1)*.005 if L=='R' else .722+abs(j-1)*.009
+        tip=.746+abs(j-1)*.005 if hero or L=='R' else .722+abs(j-1)*.009
         strand('Finger '+L,navy,hand,[(x,.801,z,.012),(x+s*.007,.77,z,.012),(x-s*.022,tip,z,.01),(x-s*.052,tip+.022,z,.01),(x-s*.044,tip+.046,z,.007)])
     strand('Thumb '+L,ink,hand,[(x,.838,-.023,.019),(x-s*.025,.79,-.05,.018),(x-s*.037,.773,-.037,.013)])
 
@@ -222,25 +239,136 @@ for side in (-1,1):
 form('Swept hair',hair,'Head',0,[(1.792,.005,.005),(1.785,.06,.073),(1.747,.102,.123),
     (1.703,.107,.131),(1.675,.102,.132),(1.665,.097,.126)],.012)
 oval('Nape',hair,'Head',0,1.648,.055,.096,.118,.076)
-for i in range(18):
-    a=2*pi*i/18
+for i in range(21):
+    a=2*pi*i/21
     x,z=sin(a),cos(a)
     strand('Fringe',glint if i%4==1 else hair,'Head',[(0,1.744,.103,.022),(x*.061,1.78,z*.07,.026),
-        (x*.1,1.717,z*.125,.025),(x*.101+.014,1.682,z*.131,.021),
-        (x*.093+.037,1.575+.017*sin(i*4) if z>-.62 else 1.67+.014*sin(i*4),z*.135,.001)])
-oval('Hair tie',sash,'Head',0,1.731,.099,.051,.044,.046)
-for i in range(17):
-    u=(i-8)/8
+        (x*.1,1.717,z*.125,.025),(x*.101+.014,1.704,z*.125,.018),
+        (x*.093+.037,1.575+.017*sin(i*4) if z>-.62 else 1.699+.01*sin(i*4),z*.135,.001)])
+if hero:oval('Hair tie',cord,'Head',0,1.76,.118,.051,.032,.044)
+for i in range(13 if hero else 0):
+    u=(i-6)/6
     strand('Ponytail',glint if i%4==1 else hair,'Ponytail',[(0,1.726,.094,.018),
-        (.04*u,1.791,.158,.032),(.067*u-.042,1.795-.05*u*u,.25,.036),
-        (.074*u-.064,1.736-.068*u*u,.32+.026*sin(i),.021),
-        (.063*u-.076,1.615+.034*sin(3*i),.34+.037*cos(i),.014),
+        (.034*u,1.83,.14,.029),(.053*u-.021,1.86-.04*u*u,.205,.026),
+        (.059*u-.04,1.80-.061*u*u,.284+.021*sin(i),.019),
+        (.056*u-.068,1.68+.034*sin(3*i),.31+.037*cos(i),.012),
         (.087*u-.061+.022*cos(i),1.478+.085*sin(3.5*i),.427+.048*cos(i),.0006)])
+
+# Each coat half has its own swinging joint, pinned to the sash at its top.
+# Sample a pleated surface around the hips with a vent front and back.
+for side,L in [(-1,'L'),(1,'R')]:
+    def hem(v):
+        return blend('Pelvis','Hem'+L,.982,.046)(v)
+    def cloth(u,v):
+        a=.04+u*(2.92 if robe else 2.59)+v*(.102-(.12 if robe else .61)*u*u)
+        fluting=.01*sin(23*a+v*2)*v+.004*sin(41*a)
+        length=(.61 if robe else .355 if heavy else .31)+.113*cos(a)+.019*sin(4*a)
+        if hero:length*=1.11-.44*u*u+.08*side
+        width=.171+.061*min(1,v*3)+v*(.082 if robe else .036)
+        depth=.136+.049*min(1,v*4)+v*(.147 if robe else .064)
+        return (side*sin(a)*(width+fluting),1.035-length*v,cos(a)*(depth+fluting)+v*v*.024)
+    rows=[]
+    for v in [0,.05,.18,.34,.58,.76,.94,1]:
+        # Return on the inside to give the hem thickness.
+        rim=[cloth(i/40,v) for i in range(41)]
+        rows.append(rim+[(x*.969,y,z*.968) for x,y,z in reversed(rim)])
+    surface('Split riding coat '+L,linen if robe else navy,rows,hem)
+    for k,material in [(1,gold if heavy else pale),(.957,cord)]:
+        strand('Woven hem '+L,material,hem,[(*cloth(i/40,k),.0045) for i in range(41)],5)
+    for u in [.01,.08,.91,.99]:
+        strand('Vertical braid '+L,gold if heavy else silk,hem,[(*cloth(u,i/10),.004) for i in range(11)],5)
+    # Overlapping shoulder scales with inset borders, rigged to the upper arms.
+    count=5 if heavy else 2 if hero and side<0 else 0
+    for i in range(count):
+        y=1.478-i*(.046 if heavy else .04)
+        w=(.115 if heavy else .092)+.004*i
+        x=side*(.205+.009*i)
+        anchor=blend('Spine','Arm'+L,1.458,.064)
+        form('Lacquered shoulder '+L,lacquer,anchor,x,[(y+.023,w*.36,w*.48),(y,w*.81,w*.93),
+            (y-.031,w,w*1.14),(y-.045,w*1.03,w*1.15),(y-.05,w*.87,w)],.009,-side*.028)
+        form('Gilt scale edge '+L,gold if i in (0,count-1) else cord,anchor,x,[(y-.035,w*1.02,w*1.15),
+            (y-.041,w*1.045,w*1.17),(y-.047,w*1.01,w*1.13)],.006,-side*.028)
+    for j in range(3):
+        y=.386-j*.073
+        strand('Greave ridge '+L,gold if j==0 else silk,'Calf'+L,[(side*.091,y,-.062,.003),
+           (side*.126,y+.015,-.056,.005),(side*.152,y+.027,-.016,.003)])
+    # Curved lapels and the harness are visible from either camera angle.
+    if not heavy:
+        # Asymmetric overlapping, flat bias-cut lapels.
+        border=[]
+        for j in range(18):
+            t=j/17
+            y=1.485-t*(.348 if side==1 else .213)
+            x=side*(.115-t*(.243 if side==1 else .151))
+            z=-.097-.069*sin(pi*t*(1 if side==1 else .64))+.017*(side<0)
+            w=.031*(1-.23*t)
+            border.append([(x-w,y,z+.008),(x-w,y,z-.004),(x,y,z-.006),(x+w,y,z-.004),(x+w,y,z+.008),(x,y,z+.013)])
+        surface('Woven lapel '+L,silk, border,core)
+        strand('Collar piping '+L,gold,core,[(*row[1],.0026) for row in border],5)
+        for j in range(3):
+            y=1.185+j*.04
+            strand('Tunic gather '+L,navy,core,[(side*.15,y+.025,.013,.001),(side*.137,y+.014,-.062,.009),
+               (side*.093,y,-.104,.007),(side*.04,y-.01,-.121,.0002)])
+    strand('Braided harness '+L,leather,core,[(side*.14,1.478,.071,.02),(side*.109,1.409,.115,.022),
+       (side*.043,1.35,.141,.021),(-side*.089,1.211,.101,.019),(-side*.139,1.117,.064,.016)])
+    for j in range(4):
+        oval('Harness stud',gold,core,side*(.129-.017*j),1.446-.025*j,.114+.011*j,.005,.005,.005)
+
+if hero:
+    form('Forehead cloth',navy,'Head',0,[(1.718,.103,.132),(1.708,.111,.14),(1.679,.109,.137),(1.674,.101,.132)],.012,.006)
+    form('Headband seam',gold,'Head',0,[(1.687,.109,.139),(1.684,.112,.141),(1.68,.11,.14)],.007,.006)
+    oval('Forehead medallion',gold,'Head',0,1.697,-.149,.014,.013,.004)
+    # Looped cords and a narrow hanging end interrupt the waist seam.
+    for i in range(2):
+        strand('Obi loop',cord,'Pelvis',[(.024,1.076,-.139,.008),(.081,1.045-i*.021,-.144,.007),
+            (.132,1.039-i*.017,-.108,.006),(.155,1.078,-.072,.006)])
+        strand('Belt tassel',wine if i else cord,'Pelvis',[(.031,1.077,-.138,.009),(.023+i*.018,1.014,-.149,.011),
+            (.013+i*.04,.956,-.162,.009),(.026+i*.024,.9+i*.063,-.169,.003)])
+    for j in range(5):
+        a=2*pi*j/5
+        oval('Plum blossom',gold,'Lumbar',.019*sin(a),1.076+.019*cos(a),-.137,.009,.009,.005)
+    for i in range(4):
+        y=1.105-i*.024
+        form('Indigo obi',navy if i%2 else silk,core,0,[(y+.016,.155,.12),(y+.011,.169,.129),(y-.012,.172,.132),(y-.018,.159,.122)],.011,.012*(-1)**i)
+    for side in [-1,1]:
+        oval('Belt knot',cord,'Pelvis',side*.037,1.071,.126,.043,.022,.019)
+        strand('Trailing braid',cord,'Pelvis',[(side*.025,1.071,.14,.01),(side*.051,1.019,.152,.012),(side*.138,.985,.134,.009),(side*.184,.963,.091,.008)])
+
+if heavy:
+    # Cuirass follows the rib cage. Each lamella has a curved lower lip.
+    for j in range(6):
+        y=1.108+j*.058
+        w=.161+j*.012
+        d=.125+j*.006
+        form('Lamellar shell',lacquer,core,0,[(y+.075,w*.97,d*.92),(y+.06,w,d),(y+.012,w*1.04,d*1.04),(y,w*1.02,d)],.01)
+        form('Laced rim',gold if j in (0,5) else cord,core,0,[(y+.018,w*1.039,d*1.035),(y+.012,w*1.055,d*1.058),(y+.005,w*1.035,d*1.04)])
+        for sign in [-1,1]:
+            for k in [.33,.56]:
+                oval('Brass rivet',gold,core,sign*k*w,y+.039,-d*(1-k*k)**.5-.003,.007,.007,.005)
+    for j in range(4):
+        y=1.665-.032*j
+        w=.133+j*.011
+        form('Neck lames',lacquer,'Head',0,[(y+.042,w*.91,w*.89,.06),(y+.015,w,w,.067),(y,w*1.02,w,.072)],.01)
+    form('Helmet bowl',lacquer,'Head',0,[(1.86,.013,.014),(1.848,.064,.072),(1.811,.114,.128),(1.735,.133,.146),(1.68,.139,.156)],.021)
+    for j in range(14):
+        a=2*pi*j/14
+        strand('Helmet ribs',gold if j%7==0 else silk,'Head',[(0,1.852,0,.006),(.108*sin(a),1.823,.119*cos(a),.006),(.137*sin(a),1.744,.153*cos(a),.005),(.141*sin(a),1.683,.157*cos(a),.004)])
+    for side in [-1,1]:
+        strand('Crescent crest',gold,'Head',[(0,1.701,-.164,.02),(side*.078,1.72,-.179,.027),(side*.155,1.794,-.175,.021),(side*.203,1.901,-.133,.012),(side*.197,1.985,-.084,.0003)])
+    oval('Sun seal',gold,'Head',0,1.755,-.156,.044,.048,.011)
+
+if robe:
+    for j in range(29):
+        a=j*2*pi/29
+        oval('Prayer beads',gold if j%5==0 else leather,'Spine',.192*sin(a),1.397+.137*cos(a),.166*cos(a),.023,.023,.023)
+    for side,L in [(-1,'L'),(1,'R')]:
+        form('Bell sleeve '+L,linen,'Arm'+L,side*.203,[(1.405,.079,.09),(1.34,.088,.101),(1.252,.093,.115),(1.158,.116,.146),(1.147,.117,.152)],.051,.012)
+        form('Sleeve brocade '+L,gold,'Arm'+L,side*.203,[(1.176,.116,.142),(1.161,.122,.154),(1.153,.12,.155)],.033,.012)
 
 # Keep named bones, weights and editable modifiers in the source file.
 bpy.ops.object.select_all(action='DESELECT')
 actor.select_set(True)
-bpy.ops.wm.save_as_mainfile(filepath=str(here/'Ren.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(here/(profile+'.blend')))
 # Apply subdivision only in the game copy. Batch by material on export.
 for ob in list(scene.objects):
     if ob.type!='MESH':continue
@@ -249,6 +377,6 @@ for ob in list(scene.objects):
     ob.select_set(True)
 actor.select_set(False)
 bpy.ops.object.join()
-bpy.context.object.name='Ren HD'
-bpy.ops.export_scene.gltf(filepath=str(here.parents[1]/'src/village/ren.glb'),export_format='GLB',
+bpy.context.object.name=profile+' HD'
+bpy.ops.export_scene.gltf(filepath=str(here.parents[1]/'src/village'/(profile.lower()+'.glb')),export_format='GLB',
     export_animations=False,export_yup=True,export_skins=True,export_texcoords=True)

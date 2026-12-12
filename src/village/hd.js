@@ -4,9 +4,14 @@ import {mesh} from './art.js';
 // Read the same atlas entries as worldHD and renHD. Coordinates below are
 // local to each entry, in original art pixels, independent of atlas packing.
 async function sheet(path,key){
-  const image=new Image();
-  image.src=path+'.png';
-  const [,json]=await Promise.all([image.decode(),fetch(path+'.json').then(r=>r.json())]);
+  // Retry a transient decode failure from the network with a fresh image.
+  async function decode(retry=false){
+    const image=new Image();
+    image.src=path+'.png'+(retry?'?retry=1':'');
+    try{await image.decode();return image;}
+    catch(error){if(retry)throw error;return decode(true);}
+  }
+  const [image,json]=await Promise.all([decode(),fetch(path+'.json').then(r=>r.json())]);
   return Object.fromEntries(Object.entries(json[key]).map(([id,{rect}])=>[id,{image,rect}]));
 }
 

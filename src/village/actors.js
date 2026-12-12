@@ -48,8 +48,11 @@ function guardian(layer,rig,index){
   };
 }
 export async function enemyModel(layer,hd,e,index){
-  const model=await createRen(layer,hd,e),{rig,root}=model;
   const style=e.boss?['warden','abbot','matron','weaver','lord'][index]:e.role;
+  const heavy=['warden','sentinel','lord'].includes(style);
+  const kasa=['monk','abbot','archer','weaver','ronin'].includes(style);
+  const profile=heavy?'guard':kasa?'pilgrim':'ren';
+  const model=await createRen(layer,hd,{...e,profile}),{rig,root}=model;
   const colors={scout:0x283450,sentinel:0x434f65,monk:0xb46e28,archer:0x377173,ronin:0x944729,tengu:0x82264f,
     warden:0x365475,abbot:0xe1a237,matron:0xe93c65,weaver:0x41dbca,lord:0xb0152b};
   const dye=colors[style],scale=e.boss?[1.43,1.31,1.18,1.4,1.49][index]:1.06;
@@ -61,36 +64,32 @@ export async function enemyModel(layer,hd,e,index){
     if(m.map===hd.linen.map||m.map===hd.pants.map||m.map===hd.scarf.map){
       m.color.setHex(dye).multiplyScalar(2.1);m.emissive.setHex(0);
     }
+    if(m.name==='Silk'||m.name==='Kumihimo')m.color.setHex(dye);
+    if(m.name==='Night lacquer')m.color.setHex(dye).multiplyScalar(.48);
     mats.push([m,m.emissive.clone()]);
   });
   const relic=e.boss?guardian(layer,rig,index):null;
-  let fall=0,recoil=0;
+  let fall=0,recoil=0,stagger=0;
+  root.position.set(e.x,e.y,e.z);root.rotation.y=e.facing;
+  const last=V(e.x,e.y,e.z);
   const head=rig.Head,body=rig.Spine;
-  const kasa=['monk','abbot','archer','weaver','ronin'].includes(style);
   if(kasa){
-    cyl(head,style==='weaver'?0x376b70:0x846242,0,.272,0,.046,.347,.18,24);
-    cyl(head,gold,0,.185,0,.35,.35,.015,24);
-  }else{
-    oval(head,iron,0,.195,.01,.166,.126,.164);
-    cyl(head,iron,0,.15,.024,.145,.19,.075);
-    if(style!=='scout')for(const s of [-1,1])
-      limb(head,gold,V(0,.192,-.168),V(s*.19,.41,-.152),.04,.004);
-  }
-  for(const sign of [-1,1]){
-    const eye=oval(head,unlit(e.boss?0xffca76:0xff8678),sign*.036,.138,-.124,.019,.005,.006);
-    eye.rotation.z=sign*.18;
-  }
-  if(e.boss||style==='sentinel'){
-    for(const s of [-1,1])for(let i=0;i<3;i++){
-      const plate=oval(body,i===1?dye:iron,s*(.218+i*.019),.395-i*.043,0,.111,.056,.132);
-      plate.rotation.z=-s*.27;
+    const rim=style==='weaver'?0x376b70:0x936039;
+    const straw=new T.LatheGeometry([[.003,.382],[.052,.364],[.176,.29],[.276,.231],[.338,.211],[.353,.22]].map(a=>new T.Vector2(...a)),42);
+    const strawMat=new T.MeshPhongMaterial({color:rim,side:T.DoubleSide,shininess:11,specular:0x41372a});
+    mesh(head,straw,strawMat,0,0,0);
+    mesh(head,new T.TorusGeometry(.35,.007,4,44),gold,0,.217,0).rotation.x=Math.PI/2;
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6;
+      limb(head,0x513128,V(.025*Math.cos(a),.377,.025*Math.sin(a)),V(.318*Math.cos(a),.219,.318*Math.sin(a)),.004,.003);
     }
-    for(let i=0;i<4;i++){
-      const y=.16+i*.057;
-      oval(body,iron,0,y,-.065,.168+i*.011,.061,.103);
-      oval(body,i===3?gold:dye,0,y-.024,-.073,.168+i*.011,.029,.1);
+  }
+  if(heavy){
+    for(const sign of [-1,1]){
+      const eye=oval(head,unlit(e.boss?0xffca76:0xff8678),sign*.036,.14,-.116,.014,.003,.004);
+      eye.rotation.z=sign*.18;
     }
-    box(body,gold,0,.279,-.17,.093,.093,.02).rotation.z=.785;
+    mesh(body,new T.TorusGeometry(.056,.008,6,32),gold,0,.29,-.174);
   }
   if(style==='tengu'||style==='matron')for(const s of [-1,1])for(let i=0;i<6;i++)
     limb(body,i%2?iron:dye,V(s*.18,.26,.12),V(s*(.91-.079*i),.78-.162*i,.33),.101,.003);
@@ -111,15 +110,21 @@ export async function enemyModel(layer,hd,e,index){
     warn.visible=e.timer>0&&e.hp>0;
 
     bar.visible=!e.boss&&e.hp>0&&(e.alert>0||e.hp<e.max);
-    if(!root.visible){relic?.(e,dt);return;}
-    root.position.set(e.x,e.y,e.z);root.rotation.y=e.facing;
-    model.animate(clock,dt,e.moving?2.6:0,false,false,{floor:e.y,wind:e.timer>0,attack:e.swipe});
+    if(!root.visible){model.hideFeet();relic?.(e,dt);return;}
+    const speed=dt?Math.min(5,last.distanceTo(V(e.x,e.y,e.z))/dt):0;
+    last.set(e.x,e.y,e.z);
+    if(!dt||last.distanceTo(root.position)>6)root.position.copy(last);
+    else root.position.lerp(last,1-Math.exp(-dt*(speed>3?19:28)));
+    const delta=e.facing-root.rotation.y;
+    root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*15));
+    model.animate(clock,dt,speed,false,false,{floor:e.y,wind:e.timer>0?1-e.timer/e.duration:0,attack:e.swipe});
     const impact=Math.max(0,1-Math.abs(e.flash-.062)*12);
     recoil=T.MathUtils.damp(recoil,fall?0:impact,24,dt);
     body.rotation.x+=recoil*.24;
     body.rotation.z+=recoil*(e.turn%2?.09:-.09);
     rig.Head.rotation.x+=recoil*.13;
-    if(e.stun)body.rotation.x=-.89;
+    stagger=T.MathUtils.damp(stagger,e.stun?1:0,14,dt);
+    body.rotation.x-=stagger*.55;
     if(fall){
       root.rotation.x=-1.48*T.MathUtils.smoothstep(fall,0,.75);
       root.position.y+=.22*Math.sin(fall*Math.PI)-.35*T.MathUtils.smoothstep(fall,.67,1);

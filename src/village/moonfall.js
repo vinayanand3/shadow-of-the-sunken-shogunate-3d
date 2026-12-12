@@ -7,29 +7,32 @@ const smooth=T.MathUtils.smoothstep;
 const socket=V(.315,.502,.192),stowed=Q().setFromUnitVectors(up,V(-.68,-.73,0).normalize());
 
 // Solve in Spine space. Keep the palm on the prop even as the torso twists.
-function reach(rig,target,axis){
-  const {ArmR:a,ForearmR:b,HandR:c}=rig;
+function reach(rig,target,axis,key='R',weight=1){
+  const sign=key==='R'?1:-1;
+  const a=rig['Arm'+key],b=rig['Forearm'+key],c=rig['Hand'+key];
   const upper=b.position.length(),lower=c.position.length()+.083;
   const line=target.clone().sub(a.position);
   const d=T.MathUtils.clamp(line.length(),.09,upper+lower-.001);
   line.normalize();
-  const pole=V(.83,-.85,.6);
+  const pole=V(.83*sign,-.85,.6);
   pole.addScaledVector(line,-line.dot(pole)).normalize();
   const along=(upper*upper-lower*lower+d*d)/(2*d);
   const elbow=line.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
   const fore=line.clone().multiplyScalar(d).sub(elbow).normalize();
   // Avoid a roll discontinuity as the upper arm passes through vertical.
-  const normal=V().crossVectors(line,pole).normalize();
+  const normal=V().crossVectors(line,pole).normalize().multiplyScalar(sign);
   function rotation(y,z){
     const x=V().crossVectors(y,z).normalize();
     return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,V().crossVectors(x,y)));
   }
   const upperQ=rotation(elbow.normalize(),normal),foreQ=rotation(fore,normal);
   const handQ=rotation(fore,axis);
+  const rest=weight<1?[a,b,c].map(o=>o.quaternion.clone()):null;
   a.quaternion.copy(upperQ);
   b.quaternion.copy(upperQ).invert().multiply(foreQ);
   c.quaternion.copy(foreQ).invert().multiply(handQ);
-  return a.position.clone().addScaledVector(line,d).add(V(-.016,0,0).applyQuaternion(handQ));
+  if(rest)[a,b,c].forEach((o,i)=>o.quaternion.slerp(rest[i],1-weight));
+  return a.position.clone().addScaledVector(line,d).add(V(-sign*.016,0,0).applyQuaternion(handQ));
 }
 
 export function ribbon(scene,enemy=false){
@@ -91,7 +94,7 @@ export async function moonfall(scene,rig){
       emissiveIntensity:name==='Gilt'?.47:.12,specular:0xc8edff,shininess:52});
     if(name==='Moon'||name==='Light')shine.push([m.material,name==='Light'?1.15:.53]);
   });
-  let draw=1,blocking=0;
+  let draw=1,blocking=0,support=1;
   return (dt,h,run,swing,air)=>{
     const attack=h.attack>0,art=h.art&&attack;
     const u=attack?1-h.attack/(art?.66:.36):0;
@@ -101,17 +104,22 @@ export async function moonfall(scene,rig){
     const speed=attack||h.guard?18:2.1;
     draw=T.MathUtils.clamp(draw+(h.sheathed?-1:1)*dt*speed,0,1);
     blocking=T.MathUtils.damp(blocking,h.guard?1:0,29,dt);
-    const hand=V(.43,-.045+.047*swing,-.265+.27*run);
+    const wanted=attack||h.guard?1:1-Math.max(run,air);
+    support=dt?T.MathUtils.damp(support,wanted,attack||h.guard?47:15,dt):wanted;
+    const both=smooth(draw,.67,1)*smooth(support,.04,.95);
+    const hand=V(.366+.052*run,-.082+.047*swing,-.269+.27*run);
     const dir=V(.86,-.39+.21*air,.06+.88*run);
+    hand.lerp(V(.078,.134+.017*swing,-.409),both);
+    dir.lerp(V(.77,.5,-.42),both);
     if(attack){
       const sign=art?(returning?-1:1):h.combo===2?1:-1;
       const arc=(swingTime-.5)*(art?4.8:3.55)*sign;
       const tilt=art?(returning?-.54:.31):[.52,-.24,-.44][h.combo];
       const x=Math.sin(arc)*Math.cos(tilt),y=Math.sin(arc)*Math.sin(tilt),z=-Math.cos(arc);
-      hand.lerp(V(.166+.32*x,.27+.41*y,-.45+.13*(1+z)),weight);
+      hand.lerp(V(.034+.247*x,.265+.346*y,-.498+.145*(1+z)),weight);
       dir.lerp(V(x,y,z),weight);
     }
-    hand.lerp(V(.22,.28,-.465),blocking);
+    hand.lerp(V(.024,.337,-.437),blocking);
     dir.lerp(V(-.81,.58,-.16),blocking).normalize();
     const move=smooth(draw,.28,1);
     const start=socket.clone().addScaledVector(V(.68,.73,0),.28*smooth(draw,0,.4));
@@ -121,9 +129,30 @@ export async function moonfall(scene,rig){
     sword.quaternion.copy(stowed).slerp(Q().setFromUnitVectors(up,dir),move);
     const axis=up.clone().applyQuaternion(sword.quaternion);
     const grip=smooth(draw,0,.21);
-    target.lerp(V(.43,-.18,-.07),1-grip);
+    target.lerp(V(.312,-.192,-.105),1-grip);
+    // Limit the common hilt pose to the intersection of both reach spheres.
+    // The grip offsets are local to the Moonfall mesh, in metres.
+    const upper=.045,lower=-.108,span=upper-lower;
+    if(both>0){
+      const desired=target.clone();
+      for(let i=0;i<3;i++){
+        for(const [arm,offset] of [[rig.ArmR,0],[rig.ArmL,span]]){
+          const center=arm.position.clone().addScaledVector(axis,offset);
+          desired.sub(center).clampLength(0,.6).add(center);
+        }
+      }
+      target.lerp(desired,both);
+    }
     const palm=reach(rig,target,axis);
-    sword.position.copy(socket).lerp(palm,grip);
+    sword.position.copy(socket).lerp(palm.addScaledVector(axis,-upper),grip);
+    if(both>0){
+      const contact=sword.position.clone().addScaledVector(axis,lower);
+      // Correct the offset from the hand bone to the curled fingers.
+      const saved=[rig.ArmL,rig.ForearmL,rig.HandL].map(o=>o.quaternion.clone());
+      const actual=reach(rig,contact,axis,'L');
+      [rig.ArmL,rig.ForearmL,rig.HandL].forEach((o,i)=>o.quaternion.copy(saved[i]));
+      reach(rig,contact.clone().multiplyScalar(2).sub(actual),axis,'L',both);
+    }
     blade.visible=draw>.035;
     blade.scale.y=smooth(draw,0,.56);
     blade.position.y=.176*(1-blade.scale.y);

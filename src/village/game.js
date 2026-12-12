@@ -42,7 +42,7 @@ const ren=await createRen(scene,hd).catch(error=>{
 });
 const sweep=crescent(scene);
 const vfx=spectacle(scene,ren,camera);
-let g,layer,actors,fx,gate,mode='loading',last=0,zoom=5.1,clock=0,until=0,damage=0;
+let g,layer,actors,fx,gate,mode='loading',last=0,zoom=4.65,clock=0,until=0,damage=0;
 let yaw=0,pitch=.105,stickX=0,stickY=0,drag,stickId,cut=0,cutEnd;
 const keys=new Set(),forward=()=>V(Math.sin(yaw),0,-Math.cos(yaw));
 const persist=s=>{
@@ -390,7 +390,10 @@ function draw(dt){
     n.object.rotation.y=clock*1.8;n.object.position.y=n.y+.97+.16*Math.sin(clock*3);
   }
   gate.visible=!g.ready;
-  ren.root.position.copy(p);ren.root.rotation.y=g.angle;
+  ren.root.position.copy(p);
+  const delta=g.angle-ren.root.rotation.y;
+  const response=h.attack?34:g.dash?27:19;
+  ren.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(dt?1-Math.exp(-dt*response):1);
   if(h.attack&&!h.art){
     const drive=Math.sin(Math.PI*(1-h.attack/.36))**2;
     ren.root.position.addScaledVector(V(-Math.sin(g.angle),0,-Math.cos(g.angle)),drive*.19);
