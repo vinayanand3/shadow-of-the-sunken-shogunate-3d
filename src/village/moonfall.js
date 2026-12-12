@@ -148,7 +148,9 @@ export async function moonfall(scene,rig){
       }
       target.lerp(desired,both);
     }
-    const palm=reach(rig,target,axis);
+    // Release the right wrist with the fingers. The stowed prop's axis
+    // would otherwise turn the resting palm away from the thigh.
+    const palm=grip>0?reach(rig,target,axis,'R',grip):target;
     sword.position.copy(home).lerp(palm.addScaledVector(axis,-upper),grip);
     if(both>0){
       const contact=sword.position.clone().addScaledVector(axis,lower);
