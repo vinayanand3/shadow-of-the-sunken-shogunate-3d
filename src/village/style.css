@@ -35,3 +35,49 @@ footer{display:none}#touch{display:block!important}
 #touch #pause{top:18%;right:3%;width:34px;height:34px}
 .crest svg{width:36px}.crest{gap:5px}strong{font-size:16px}.quest{font-size:12px}#notice,#prompt{font-size:15px}
 }
+#panel{background:linear-gradient(90deg,#030914f5 0,#06111de8 28%,#06111d85 54%,transparent 90%);backdrop-filter:none;text-align:left;place-content:stretch;align-items:center;overflow:auto;padding:5vh 7vw;z-index:6}
+article{max-width:min(570px,80vw);margin:auto 0}
+h1{line-height:1.06;font-size:clamp(34px,5vw,78px);text-wrap:balance;letter-spacing:-.035em}
+p{font-size:clamp(16px,1.28vw,21px);line-height:1.56;white-space:pre-line;color:#e4e2d9;margin:24px 0}
+#actions{display:flex;flex-wrap:wrap;gap:9px}
+#actions button{padding:11px 18px;font-size:16px;margin:0;border:1px solid #bba77a88;border-radius:2px}
+#actions button:first-child{background:#ecc98f;color:#1b1a1a;border-color:#ffdea1}
+#actions button:hover,#actions button:focus-visible{color:white;background:#893528;outline:1px solid #e8bd76}
+#actions button:disabled{opacity:.5;cursor:default}
+body:has(section:not([hidden])) :is(header,footer,#map,#marker,#prompt,#touch,#status,#notice,#boss){visibility:hidden}
+.meter{margin-top:5px}
+#energy{background:linear-gradient(90deg,#197b9a,#94f4ff)}
+.health{height:12px}
+#hp,#resolve{background:linear-gradient(90deg,#841c32,#f14d49);height:100%}
+#dashbar{background:#f4d180;height:2px;margin-top:4px}
+#watch{display:block;font-size:11px;color:#f0c787;margin-bottom:6px;letter-spacing:.17em;text-transform:uppercase}
+#boss,#status,#map,#wound{position:fixed;pointer-events:none}
+#boss{top:5%;width:30%;left:35%;text-align:center;font-size:20px;letter-spacing:.04em}
+#status{left:3%;top:calc(4% + 82px);font-size:15px;color:#fac886}
+#wound{inset:0;box-shadow:inset 0 0 125px #fd2121;opacity:0}
+#map{width:clamp(105px,12vw,175px);left:3%;bottom:12%;height:auto;border-radius:50%;border:1px solid #f8cf8980;box-shadow:0 5px 22px #04091177}
+#prompt,#notice{max-width:80%;text-align:center;white-space:normal;text-wrap:balance}
+#prompt:not(:empty){background:linear-gradient(90deg,transparent,#081322df 20%,#081322df 80%,transparent);padding:9px 36px}
+footer{gap:1.4vw;font-size:13px}
+footer span{white-space:nowrap}
+@media(max-width:1000px){footer span:nth-child(-n+2){display:none}}
+@media(pointer:coarse),(max-width:700px){
+ #panel{background:#030b19d9;padding:6vh 7vw}
+ #actions button{font-size:14px;padding:8px 13px}
+ #map{width:82px;bottom:43%;left:2%}
+ #status{font-size:11px;top:calc(4% + 60px)}
+ #boss{font-size:14px;top:21%;width:40%;left:30%}
+ #notice{top:31%}
+ #prompt{bottom:7%;max-width:44%;font-size:13px}
+ #watch{font-size:9px}
+ #touch button{height:49px;width:49px;font-size:12px}
+ #touch #attack{bottom:calc(6% + 58px);right:calc(4% + 57px);background:#9d332599}
+ #touch #guard{right:calc(4% + 115px)}
+ #touch #art{right:calc(4% + 115px);bottom:calc(6% + 57px)}
+ #touch #ring{bottom:calc(6% + 57px)}
+ #touch #dash{right:calc(4% + 57px)}
+ #touch #sneak{left:6%;bottom:calc(6% + 111px);height:33px;width:68px;border-radius:18px}
+ #touch #pause{top:14%}
+ .quest{max-width:44vw}
+}
+@media(max-width:520px){#map{bottom:27%}#prompt{bottom:34%;max-width:75%}#boss{top:15%}}

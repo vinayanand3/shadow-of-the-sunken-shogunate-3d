@@ -1,29 +1,44 @@
 # Shadow of the Sunken Shogunate 3D
 
-**v0.1.0 · Sunken Village** is a standalone third-person exploration prototype built with Three.js and Blender. Guide Ren through a flooded village at night and restore its three temple bells.
+**[Play the campaign on GitHub Pages](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/)** in a WebGL 2 browser.
 
-## Play locally
+One year after the flood, Ren returns to ring the bells that never warned the valley. This standalone Three.js adaptation of the [HD game](https://github.com/vinayanand3/shadow-of-the-sunken-shogunate) condenses its locations into five connected chapters. Each has three bells and a guardian. Recover all twelve Drowned Letters for an additional epilogue.
 
-From the repository root, run `python3 tools/serve.py` and open [Sunken Village](http://127.0.0.1:8000/) in a WebGL 2 browser. The game includes its runtime dependencies, character model and HD artwork. No package installation or build step is required.
+| Chapter | Route |
+| --- | --- |
+| Sunken Village | Cross Bellbridge, then jump the gaps on the two side bridges. |
+| Bamboo Mist Gorge | Jump again in the air to scale the terraces. |
+| Crimson Lantern District | Use the gold rings to travel between roofs. |
+| Flooded Catacombs | Mist Step lets you cross the flooded floor. |
+| Sky Pagoda | Combine jumps and grapples to reach the summit. |
 
-Cross Bellbridge and look for the gold marker. Ring the bell in the central courtyard, then follow the side bridges to Blossom Court and Lantern Pier. Jump or dash just before each broken span. The red bar shows when dash is ready. Falling in the water returns you to dry ground. Progress resets on replay or reload.
+## Controls
 
-| Action | Desktop | Touch |
-|---|---|---|
-| Move | WASD | Left stick |
-| Look | Drag or left/right arrows | Drag outside the controls |
-| Zoom | Wheel or trackpad scroll | — |
-| Jump | Space | Jump |
-| Dash | Shift | Dash |
-| Ring a bell | E nearby | Ring |
-| Pause | Esc | Ⅱ |
+| Action | Keyboard and mouse |
+|---|---|
+| Move and look | WASD, drag or left/right arrows, scroll to zoom |
+| Jump and dash | Space, Shift |
+| Ring, read, grapple or travel | E |
+| Chain strikes | Hold J |
+| Parry | K when the warning changes from gold to red |
+| Shadow burst | Q with half a blue bar |
+| Toggle stealth | C |
+| Travel map | M |
+| Pause, journal, assist and sound | Esc |
+
+Touch controls include a left stick, camera drag and action buttons. Rest unseen away from lights to recover health. Every three letters raise maximum health. Assist makes parries easier and reduces guardian damage.
+
+Progress saves in this browser on this site. Use the map to revisit unlocked regions from their entrances. Starting a new journey replaces your save after confirmation.
+
+## Run locally
+
+Run `python3 tools/serve.py` from the project root and open [localhost](http://127.0.0.1:8000/). The repository includes the runtime, models and artwork. GitHub Pages serves the root of main directly.
+
+Run `node tools/campaign-check.mjs` with Node 24 to simulate the complete route, including traversal, bells, letters and duels.
 
 ## Project files
 
-- [Game and camera](src/village/game.js) handle movement, checkpoints and the bell quest.
-- [Village](src/village/village.js) and [weather](src/village/weather.js) build the scenery, moonlight, rain and water reflections.
-- [HD assets](src/assets/) include the painted materials used by the [atlas loader](src/village/hd.js).
-- [Ren](src/village/ren.js) loads the rigged GLB and animates the joints and scarf. The [Blender source and build instructions](tools/ren3d/) are included for editing.
-- Three.js r170, GLTFLoader and BufferGeometryUtils are bundled under [their MIT license](src/village/vendor/LICENSE).
-
-The playable area covers the bridges and courtyards. Houses and the distant shrine are scenery. Combat, enemies and the other regions are outside this prototype. The [original 2D HD game](https://github.com/vinayanand3/shadow-of-the-sunken-shogunate) is maintained separately.
+- [Campaign](src/village/campaign.js), [journey](src/village/journey.js) and [combat](src/village/combat.js) define progression and encounters.
+- [World](src/village/village.js), [weather](src/village/weather.js) and [HD artwork](src/assets/) supply the scenery and lighting.
+- [Ren](src/village/ren.js) and [actors](src/village/actors.js) share a rig. The [Blender source and build instructions](tools/ren3d/) are included.
+- Three.js r170 and its bundled utilities are distributed under the [MIT license](src/village/vendor/LICENSE).

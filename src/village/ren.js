@@ -1,3 +1,4 @@
+import {clone} from './vendor/SkeletonUtils.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {group,mesh,glowTexture} from './art.js';
@@ -6,8 +7,10 @@ const tau=2*Math.PI;
 const mix=T.MathUtils.lerp;
 const clamp=T.MathUtils.clamp;
 
-export async function createRen(scene,hd){
-  const {scene:model}=await new GLTFLoader().loadAsync(new URL('./ren.glb',import.meta.url).href);
+let rigFile;
+export async function createRen(scene,hd,foe=null){
+  rigFile??=new GLTFLoader().loadAsync(new URL('./ren.glb',import.meta.url).href);
+  const model=clone((await rigFile).scene);
   const root=group(scene);
   root.add(model);
   const surfaces={Linen:hd.linen,Hakama:hd.pants,Leather:hd.leather,Sash:hd.sash,
@@ -43,7 +46,7 @@ export async function createRen(scene,hd){
     s:i?1:-1,thigh:rig['Thigh'+key],calf:rig['Calf'+key],foot:rig['Foot'+key],
     arm:rig['Arm'+key],fore:rig['Forearm'+key],hand:rig['Hand'+key]
   }));
-  const tails=[0,1].map(()=>{
+  const tails=(foe?[]:[0,1]).map(()=>{
     const geo=new T.PlaneGeometry(1,1,1,24);
     const m=mesh(rig.Spine,geo,hd.scarf,0,.455,.1);
     m.frustumCulled=false;
@@ -55,7 +58,7 @@ export async function createRen(scene,hd){
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
   let stride=0,run=0,flight=0,lunge=0;
-  function animate(t,dt,speed,air,dash){
+  function animate(t,dt,speed,air,dash,combat={}){
     run=T.MathUtils.damp(run,Math.min(speed/4.6,1),18,dt);
     flight=T.MathUtils.damp(flight,Number(air),19,dt);
     lunge=T.MathUtils.damp(lunge,Number(dash),24,dt);
@@ -94,6 +97,16 @@ export async function createRen(scene,hd){
       pose(fore,.79-.13*s+.034*breath+run*(.59+.18*pump+.13*s)-.45*lunge-.26*flight);
       pose(hand,-.19+.1*pump,0,.11*s);
     }
+    const attack=combat.attack||0;
+    if(attack||combat.guard||combat.wind){
+      const cut=Math.sin(Math.min(1,attack/.36)*Math.PI);
+      const side=combat.combo===1?-1:1;
+      pose(rig.Spine,-lean-.23*cut,side*(attack*3-.59)*1.4);
+      for(const {s,arm,fore} of pairs){
+        pose(arm,combat.wind?1.8:combat.guard?1.06:.64+cut*.9,side*(attack*4-.8),s*.32);
+        pose(fore,combat.guard?1.4:.72);
+      }
+    }
     tails.forEach((geo,i)=>{
       const pos=geo.attributes.position;
       for(let k=0;k<=24;k++){
@@ -107,8 +120,8 @@ export async function createRen(scene,hd){
       }
       pos.needsUpdate=true;geo.computeVertexNormals();
     });
-    shadow.position.set(root.position.x,.024,root.position.z);
+    shadow.position.set(root.position.x,(combat.floor??0)+.035,root.position.z);
   }
   animate(0,0,0,false,false);
-  return {root,animate,shadow};
+  return {root,animate,shadow,rig};
 }

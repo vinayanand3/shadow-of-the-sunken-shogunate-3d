@@ -1,3 +1,9 @@
+import {bake,group,box,unlit} from './art.js';
+import {regions,saveKey,readSave,fresh,distance} from './campaign.js';
+import {letters} from './letters.js';
+import {Journey} from './journey.js';
+import {enemyModel,effects} from './actors.js';
+import {sound} from './sound.js';
 import {loadHD} from './hd.js';
 import * as T from './vendor/three.module.min.js';
 import {V} from './art.js';
@@ -7,7 +13,7 @@ import {plant} from './trees.js';
 import {createRen} from './ren.js';
 
 const $=q=>document.querySelector(q);
-const panel=$('#panel'),button=$('section button'),marker=$('#marker');
+const panel=$('#panel'),marker=$('#marker');
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 $('#game').append(renderer.domElement);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.055,190);
@@ -18,106 +24,199 @@ function resize(){
 }
 resize();addEventListener('resize',resize);
 scene.fog=new T.FogExp2(0x213f67,.034);
-scene.add(new T.HemisphereLight(0xa4cbff,0x827391,1.37));
+const ambient=new T.HemisphereLight(0xa4cbff,0x827391,1.37);scene.add(ambient);
 const moon=new T.DirectionalLight(0xa1caff,2.32);moon.position.set(5,9,-7);scene.add(moon);
 const hd=await loadHD().catch(error=>{
   $('section p').textContent='Could not load the HD artwork. Reload to try again.';
   throw error;
 });
-const world=buildVillage(scene,hd);plant(world,hd);
-const render=weather(scene,renderer,camera);
+
+const weatherFX=weather(scene,renderer,camera),audio=sound();
 const lights=Array.from({length:5},()=>{
   const l=new T.PointLight(0xff8544,7,5.3,1.7);scene.add(l);return l;
 });
 const ren=await createRen(scene,hd).catch(error=>{
-  $('section p').textContent='Could not load Ren. Reload to try again.';
-  throw error;
+  $('section p').textContent='Could not load Ren. Reload to try again.';throw error;
 });
-const p=ren.root.position,checkpoint=V(),velocity=V(),keys=new Set();
-let yaw=0,pitch=.105,vy=0,ground=true,cool=0,dash=0,clock=0,mode='playing',messageEnd=0;
-let stickX=0,stickY=0,drag,stickId,audio;
-const forward=()=>V(Math.sin(yaw),0,-Math.cos(yaw));
-const dir=V(),dashDir=V();
-function respawn(){
-  p.copy(checkpoint);velocity.set(0,0,0);ground=true;vy=dash=cool=0;
-  yaw=ren.root.rotation.y=0;pitch=.105;
-}
-function restart(){
-  checkpoint.set(0,0,16);
-  world.bells.forEach(b=>{b.aura.visible=b.lit=false;b.moving.rotation.z=0;});
-  document.querySelectorAll('#bells i').forEach(el=>el.classList.remove('lit'));
-  respawn();resume();
-}
+let g,layer,actors,fx,gate,mode='loading',last=0,zoom=5.1,clock=0,until=0,damage=0;
+let yaw=0,pitch=.105,stickX=0,stickY=0,drag,stickId,cut=0,cutEnd;
+const keys=new Set(),forward=()=>V(Math.sin(yaw),0,-Math.cos(yaw));
+const persist=s=>{
+  try{localStorage.setItem(saveKey,JSON.stringify(s));}
+  catch{notice('Storage unavailable. Keep this tab open to continue.');}
+};
+let existing;
+try{existing=readSave(localStorage.getItem(saveKey));}catch{}
 function resetInput(){
   keys.clear();stickX=stickY=0;drag=stickId=null;$('#stick div').style.transform='';
 }
-function menu(end=false){
-  mode=end?'end':'pause';audio?.suspend();resetInput();panel.hidden=false;
-  $('h1').textContent=end?'The village awakens':'Paused';
-  $('section p').textContent=end?'All three bells echo across the water.':'Sunken Village  ·  Bellbridge';
-  button.hidden=false;button.textContent=end?'Play again':'Resume';
-}
-function resume(){audio?.resume();mode='playing';panel.hidden=true;last=performance.now();}
-button.onclick=()=>mode==='end'?restart():resume();
-function notice(s){$('#notice').textContent=s;messageEnd=clock+2.25;}
-function listen(){
-  if(!audio&&window.AudioContext){
-    audio=new AudioContext();
-    const buffer=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate);
-    const data=buffer.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-    const rain=audio.createBufferSource(),filter=audio.createBiquadFilter(),volume=audio.createGain();
-    rain.buffer=buffer;rain.loop=true;filter.type='lowpass';filter.frequency.value=1450;
-    volume.gain.value=.042;
-    rain.connect(filter).connect(volume).connect(audio.destination);rain.start();
+function notice(s){$('#notice').textContent=s;until=g.clock+2.7;}
+function screen(title,body,options,kicker='Shadow of the Sunken Shogunate 3D'){
+  mode='panel';resetInput();panel.hidden=false;
+  $('#kicker').textContent=kicker;$('h1').textContent=title;
+  $('section p').textContent=body;
+  const list=$('#actions');list.replaceChildren();
+  for(const [name,fn] of options){
+    const button=document.createElement('button');
+    button.textContent=name;button.disabled=!fn;button.onclick=()=>{audio.wake();fn();};
+    list.append(button);
   }
-  if(audio?.state==='suspended')audio.resume();
+  panel.scrollTop=0;
 }
-function chime(freq){
-  if(!audio)return;
-  [1,2.01,2.73,4.11,5.42].forEach((n,i)=>{
-    const osc=audio.createOscillator(),amp=audio.createGain(),t=audio.currentTime;
-    osc.frequency.value=n*freq;osc.connect(amp).connect(audio.destination);
-    amp.gain.setValueAtTime(.0001,t);amp.gain.exponentialRampToValueAtTime(.18/(1+i),t+.02);
-    amp.gain.exponentialRampToValueAtTime(.0001,t+5-i*.7);osc.start(t);osc.stop(t+5);
+function resume(){mode='playing';panel.hidden=true;last=performance.now();audio.wake();}
+function cinematic(duration,done){
+  resetInput();mode='cinema';panel.hidden=true;cut=duration;cutEnd=done;
+}
+function chapter(){
+  screen(g.r.name,g.r.story,[['Enter region',resume]],'Chapter '+(g.index+1)+'   ·   '+g.r.watch);
+}
+function title(){
+  const opts=existing?[['Continue · '+g.r.name,resume],['New journey',confirmNew]]:[['Begin journey',()=>{persist(g.save);chapter();}]];
+  screen('Shadow of the Sunken Shogunate','A forged order. A drowned village. One night to bring the truth to light.',
+    [...opts,['Controls',()=>help(title)]],'The Night of Lanterns     /     3D');
+}
+function confirmNew(){
+  screen('A new night','Replace the current journey, including its letters and checkpoints?',[
+    ['Keep progress',menu],['Start over',()=>load(fresh(),chapter)]]);
+}
+function help(back){
+  screen('Field guide','WASD to move. Drag or use ← → to turn. Scroll to zoom. Space jumps, Shift dashes, E interacts.\n\nHold J to chain strikes. Press K as a gold circle turns red to parry. Q spends half the blue bar for a shadow burst. Dash out of danger or jump over a shockwave.\n\nC toggles stealth. Rest unseen away from lights to heal. Sneak close for a silent strike. M opens the map. Esc pauses. On touchscreens use the matching buttons.',[['Back',back]]);
+}
+function journal(){
+  const found=g.save.notes.slice().sort((a,b)=>a-b);
+  screen('Drowned Letters','Recovered '+found.length+' of 12. Each three letters add one point of vitality.',[
+    ['Back',menu],...found.map(id=>[letters[id-1].numeral,()=>read(letters[id-1],journal)])]);
+}
+function read(l,back=resume){screen(l.title,l.text,[['Close',back]],'Drowned Letter   ·   '+l.numeral);}
+function travel(index){
+  if(index>=5){mapMenu();return;}
+  if(index>g.save.cleared)return;
+  const s={...g.save,region:index,checkpoint:null};
+  load(s,()=>index===s.cleared?chapter():resume());
+}
+function mapMenu(){
+  const s=g.save;
+  const unlocked=regions.slice(0,s.cleared).map(r=>r.gift).filter(Boolean);
+  screen('Hotaru Valley','Choose a region to return to its entrance. The next path opens when its guardian falls.\n\n'+
+    (unlocked.length?'Gifts   ·   '+unlocked.join('   /   '):'Find the three bells and reach the Warden.'),[
+    ['Resume',resume],...regions.map((r,i)=>[(i<s.cleared?'✓  ':'')+r.name,i<=s.cleared?()=>travel(i):null]),['Journal',journal],['Pause menu',menu]],'Iron Seals   ·   '+Math.min(3,Math.max(0,s.cleared-1))+' / 3');
+}
+function menu(){
+  audio.pause();
+  const s=g.save;
+  screen('Paused',g.r.name+'   /   '+g.objective+'\n'+(s.cleared?regions[Math.min(s.cleared,4)-1].tip:'Follow the gold marker to each bell.'),[
+    ['Resume',resume],['Map',mapMenu],['Letters · '+s.notes.length,journal],['Controls',()=>help(menu)],
+    ['Sound '+(s.muted?'off':'on'),()=>{s.muted=!s.muted;audio.mute(s.muted);persist(s);menu();}],
+    ['Assist '+(s.assist?'on':'off'),()=>{s.assist=!s.assist;persist(s);menu();}],
+    ['Return to checkpoint',()=>{g.retry();resume();}],['New journey',confirmNew]],'Progress saved locally');
+}
+function ending(){
+  weatherFX.dawn.value=1;
+  const all=g.save.notes.length===12;
+  screen('Daybreak','Kurosawa confesses before the valley. The false lanterns go dark. At the river, Koharu sets a single light afloat for the people who never heard the bells.'+
+    (all?'\n\nAmong the twelve letters, Ren finds Aya’s prayer. They knot the extra length of her scarf to the bell rope. This time the whole valley hears it.':'\n\nRecover all twelve letters and return to the summit for Aya’s epilogue.'),
+    [['Explore the valley',mapMenu],['Read letters',journal],['New journey',confirmNew]],
+    'Dawn   ·   '+g.save.notes.length+' / 12 letters   ·   '+g.save.falls+' falls');
+}
+function victory(){
+  audio.cue('win');
+  cinematic(1.45,()=>{
+    if(g.index===4){
+      screen('The last order',g.r.defeat,[['Witness dawn',()=>cinematic(3,ending)]],g.r.boss);
+      return;
+    }
+    screen(g.r.gift,g.r.defeat+'\n\n'+g.r.tip,[
+      ['Enter '+regions[g.index+1].name,()=>travel(g.index+1)],['Stay here',resume],['Map',mapMenu]],'Guardian overcome   ·   '+g.r.boss);
   });
 }
-const distance=b=>Math.hypot(b.x-p.x,b.z-p.z);
-function nearest(){return world.bells.filter(b=>!b.lit).sort((a,b)=>distance(a)-distance(b))[0];}
+const events={
+  persist,notice,travel,victory,ending,letter:read,
+  reset(){resetInput();yaw=0;pitch=.105;damage=0;},
+  encounter(r){screen(r.boss,'“'+r.quote+'”\n\n'+[
+    'Watch the Warden’s circle. Parry when it turns red.',
+    'Jump the Abbot’s shockwaves or dash beyond the ring.',
+    'Hibari rushes the place where you stood. Move before the flash.',
+    'The Weaver calls down light. Get clear of the marked ground.',
+    'Kurosawa knows every stance. Watch the ground and save a dash.'
+  ][g.index],[['Stand your ground',resume],['Controls',()=>help(resume)]],'Guardian   /   '+r.places.at(-1));},
+  death(){screen('Lost to the mist','The bells and letters you found are safe. '+(g.save.assist?'Assist is on.':'Assist gives you more time to parry and reduces boss damage.'),[
+    ['Retry',()=>{g.retry();resume();}],['Toggle assist',()=>{g.save.assist=!g.save.assist;persist(g.save);events.death();}],['Map',()=>{g.retry();mapMenu();}]]);},
+  effect(kind,p,radius){
+    if(kind==='hurt')damage=1;
+    audio.cue(kind);fx.burst(kind,p,radius);
+  }
+};
+
+async function load(save,done){
+  mode='loading';panel.hidden=false;$('#actions').replaceChildren();
+  $('h1').textContent=regions[save.region].name;$('section p').textContent='Crossing the valley…';
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(layer){
+    scene.remove(layer);
+    const shared=new Set(Object.values(hd));
+    layer.traverse(o=>{
+      if(o.isSkinnedMesh){o.skeleton.dispose();o.material.dispose();}
+      else if(o.isMesh&&!o.isSprite&&o.geometry.attributes.position.count>50)o.geometry.dispose();
+      if(o.isSprite&&!shared.has(o.material)){o.material.map?.dispose();o.material.dispose();}
+    });
+  }
+  layer=group(scene);
+  const world=buildVillage(layer,hd,save.region);
+  if(!save.region)plant(world,hd);else bake(world.root);
+  g=new Journey(save,world,events);
+  audio.mute(save.muted);
+  await weatherFX.region(g.r.id);
+  ambient.color.setHex(g.r.sky);scene.fog.color.setHex(g.r.fog);
+  scene.fog.density=[.034,.052,.033,.047,.031][save.region];
+  gate=group(layer,0,g.r.level,g.r.arena+8);
+  const veil=unlit(0x88dfff);
+  for(let i=-6;i<=6;i++)box(gate,veil,i*.46,1.68,0,.053,3.36,.054);
+  fx=effects(layer);
+  actors=await Promise.all(g.enemies.map(e=>enemyModel(layer,hd,e,save.region)));
+  until=0;clock=0;
+  if(done!==title)persist(save);
+  done();
+  draw(0);
+}
+
+
+const canvas=renderer.domElement;
+const down=(...codes)=>Number(codes.some(code=>keys.has(code)));
+const binds={jump:'Space',dash:'ShiftLeft',ring:'KeyE',pause:'Escape',attack:'KeyJ',guard:'KeyK',art:'KeyQ',sneak:'KeyC'};
 function action(code){
-  if(mode==='playing')listen();
-  if(code==='Escape'&&mode!=='end'){mode==='pause'?resume():menu();return;}
-  if(mode!=='playing')return;
-  if(code==='Space'&&ground){vy=7.5;ground=false;}
-  if(code==='ShiftLeft'&&!cool){
-    dash=.255;cool=1.15;
-    dashDir.copy(dir.lengthSq()?dir:V(-Math.sin(ren.root.rotation.y),0,-Math.cos(ren.root.rotation.y))).normalize();vy=Math.max(vy,0);
+  if(mode==='cinema'&&code==='Escape'){cut=0;return;}
+  if(mode!=='playing'){
+    if(mode==='panel'&&['Escape','Enter','Space'].includes(code)){
+      const first=$('#actions button');
+      if(code!=='Escape'||first?.textContent==='Resume')first?.click();
+    }
+    return;
   }
-  if(code==='KeyE'){
-    const b=nearest();if(!b||distance(b)>2.5||!ground)return;
-    b.lit=b.aura.visible=true;b.rang=clock;
-    const count=world.bells.filter(b=>b.lit).length;
-    chime([164,196,246][count-1]);notice(b.label+'  ·  Bell restored');
-    document.querySelectorAll('#bells i')[count-1].classList.add('lit');
-    checkpoint.set(b.x,0,b.z+2);
-  }
+  audio.wake();
+  if(code==='Escape')menu();
+  else if(code==='KeyM')mapMenu();
+  else g.action(code==='ShiftRight'?'ShiftLeft':code);
 }
 addEventListener('keydown',e=>{
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
-  keys.add(e.code);if(!e.repeat)action(e.code==='ShiftRight'?'ShiftLeft':e.code);
+  if(e.repeat)return;
+  if(mode==='playing')keys.add(e.code);
+  if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
+  action(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>{if(mode==='playing')menu();});
-for(const [id,code] of Object.entries({jump:'Space',dash:'ShiftLeft',ring:'KeyE',pause:'Escape'}))
-  $('#'+id).onpointerdown=()=>action(code);
-const canvas=renderer.domElement;
-let zoom=5.1;
+for(const [id,code] of Object.entries(binds)){
+  const btn=$('#'+id);
+  btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);keys.add(code);action(code);};
+  btn.onlostpointercapture=()=>keys.delete(code);
+}
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
   if(mode==='playing')zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),2.35,7.5);
 },{passive:false});
 canvas.onpointerdown=e=>{
-  canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};listen();
+  canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};audio.wake();
 };
 $('#stick').onpointerdown=e=>{stickId=e.pointerId;$('#stick').setPointerCapture(stickId);move(e);};
 function move(e){
@@ -135,49 +234,99 @@ for(const event of ['pointerup','pointercancel'])addEventListener(event,e=>{
   if(e.pointerId===stickId){stickX=stickY=0;stickId=null;$('#stick div').style.transform='';}
   if(e.pointerId===drag?.id)drag=null;
 });
-const down=(...codes)=>Number(codes.some(code=>keys.has(code)));
-const floorAt=(x,z)=>world.floors.find(f=>Math.abs(x-f.x)<=f.w/2&&Math.abs(z-f.z)<=f.d/2);
+const commands=[['WASD','Move'],['Drag','Look'],['Space','Jump'],['Shift','Dash'],['E','Use'],['J','Strike'],['K','Parry'],['Q','Art'],['C','Sneak'],['M','Map'],['Esc','Pause']];
+for(const [key,label] of commands){
+  const span=document.createElement('span'),kbd=document.createElement('kbd');
+  kbd.textContent=key;span.append(kbd,label);$('footer').append(span);
+}
 function step(dt){
-  clock+=dt;
   yaw+=(down('ArrowRight')-down('ArrowLeft'))*dt*2.2;
   const ahead=forward(),right=V(-ahead.z,0,ahead.x);
-  dir.copy(ahead).multiplyScalar(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+stickY)
-     .addScaledVector(right,down('KeyD')-down('KeyA')+stickX).clampLength(0,1);
-  if(dash>0)velocity.copy(dashDir).multiplyScalar(16);
-  else velocity.lerp(dir.clone().multiplyScalar(5.4),1-Math.exp(-dt*17));
-  p.addScaledVector(velocity,dt);
-  if(velocity.length()>.2){
-    const angle=Math.atan2(-velocity.x,-velocity.z)-ren.root.rotation.y;
-    ren.root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*20));
-  }
-  for(const o of world.posts){
-    const d=distance(o);
-    if(d<o.r+.24&&d>0){p.x+=(p.x-o.x)*((o.r+.24)/d-1);p.z+=(p.z-o.z)*((o.r+.24)/d-1);}
-  }
-  // Keep feet inside the bridge rails until the player clears them.
-  if(p.y<.86){
-    if(p.z>-3&&p.z<13&&Math.abs(p.x)<2.6)p.x=T.MathUtils.clamp(p.x,-1.65,1.65);
-    if(Math.abs(p.x)>5&&Math.abs(p.x)<17&&Math.abs(p.z+8)<2.3)p.z=T.MathUtils.clamp(p.z,-9.46,-6.54);
-  }
-  dash=Math.max(0,dash-dt);cool=Math.max(0,cool-dt);
-  if(!dash)vy-=21*dt;
-  p.y+=vy*dt;
-  const floor=floorAt(p.x,p.z);
-  ground=!!floor&&p.y<=0&&p.y>-.32&&vy<=0;
-  if(ground){p.y=vy=0;if(floor.w>=8&&Math.abs(p.x-floor.x)<3&&Math.abs(p.z-floor.z)<3)checkpoint.set(floor.x,0,floor.z);}
-  if(p.y<-.83){respawn();resetInput();notice('Returned to dry ground');}
-  ren.shadow.visible=!!floor;
-  ren.animate(clock,dt,velocity.length(),!ground,dash>0);
+  const input=ahead.multiplyScalar(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+stickY)
+    .addScaledVector(right,down('KeyD')-down('KeyA')+stickX);
+  if(keys.has('KeyJ')&&!g.player.attack)g.action('KeyJ');
+  if(mode==='playing')g.step(dt,input);
 }
-function updateView(){
+const ctx=$('#map').getContext('2d');
+function minimap(){
+  const {p,world}=g;
+  ctx.fillStyle='#07101eef';ctx.fillRect(0,0,300,300);
+  ctx.save();ctx.translate(150,150);ctx.scale(7,7);ctx.rotate(yaw);ctx.translate(-p.x,-p.z);
+  function dot(o,color,r){
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(o.x,o.z,r,0,Math.PI*2);ctx.fill();
+  }
+  for(const f of world.floors){
+    if(f.water)continue;
+    ctx.fillStyle=f.y>p.y+.4?'#886b54':'#365069';
+    ctx.fillRect(f.x-f.w/2,f.z-f.d/2,f.w,f.d);
+    ctx.strokeStyle='#90a5b4';ctx.lineWidth=.12;ctx.strokeRect(f.x-f.w/2,f.z-f.d/2,f.w,f.d);
+  }
+  for(const r of world.rings){
+    ctx.strokeStyle='#ffd386';ctx.lineWidth=.25;
+    ctx.beginPath();ctx.moveTo(r.x,r.z);ctx.lineTo(r.to.x,r.to.z);ctx.stroke();dot(r,'#ffdc77',.65);
+  }
+  for(const n of world.notes)if(!g.save.notes.includes(n.id))dot(n,'#ffffff',.51);
+  for(const b of world.bells)dot(b,b.lit?'#77e2d4':'#ffbb50',.84);
+  for(const e of g.enemies)if(e.hp>0)dot(e,e.alert?'#ff4343':'#dc8181',e.boss?1.05:.56);
+  if(g.cleared)dot(g.exit,'#ffce6d',.96);
+  ctx.restore();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(150,137);ctx.lineTo(159,160);ctx.lineTo(150,156);ctx.lineTo(141,160);ctx.fill();
+}
+function hud(){
+  const {p,world,player:h,save,r}=g;
+  const b=g.target,a=g.nearby;
+  const touch=matchMedia('(pointer:coarse)').matches;
+  $('strong').textContent=r.name;
+  $('#hp').style.width=100*h.hp/h.max+'%';
+  $('#energy').style.width=h.energy+'%';
+  $('#dashbar').style.width=100*(1-g.cool/(save.cleared?.81:1.15))+'%';
+  const place = p.z <= r.arena+8 ? r.places.length-1 :
+    g.index===0 ? (p.z>0?0:p.x<-10?1:p.x>10?3:2) :
+    g.index===3 ? (p.z>7?0:p.z>0?1:p.z>-11?2:3) :
+    (p.z>6?0:p.z>-6?1:2);
+  $('#watch').textContent=r.places[place]+'  ·  '+Math.min(3,Math.max(0,save.cleared-1))+'/3 seals';
+  $('.quest span').textContent=g.objective;
+  document.querySelectorAll('#bells i').forEach((el,i)=>el.classList.toggle('lit',world.bells[i].lit));
+  $('#notice').style.opacity=g.clock<until?1:0;
+  $('#status').textContent=h.guard?'Parrying':h.hidden?'Hidden  ·  Recovering':h.sneak?'Sneaking':g.enemies.some(e=>e.alert&&e.hp>0)?'Detected':'';
+  $('#boss').hidden=!g.arena;
+  if(g.arena){
+    $('#boss span').textContent=r.boss+'  ·  '+(g.boss.phase===1?'I':'II');
+    $('#resolve').style.width=(100*g.boss.hp/g.boss.max)+'%';
+  }
+  const nearGap=!g.index&&Math.abs(Math.abs(p.x)-11)<3.8&&Math.abs(p.z+8)<2;
+  const warning=g.enemies.find(e=>e.hp>0&&e.timer>0&&distance(e.target,p)<e.radius);
+  const prompt=warning?(warning.timer<.37?'Parry now':'Incoming  ·  Leave the circle'):
+    a?(touch?'Use  ·  ':'[ E ]  ')+a.text:
+    g.arena?'':nearGap?'Jump or dash across the gap':
+    g.clock<g.climbUntil?'Jump twice to climb':
+    g.index===3&&p.y<0?'Mist Step  ·  Walking on water':'';
+  $('#prompt').textContent=prompt;
+  marker.hidden=!!(g.arena||!b||a?.item===b||g.grapple);
+  if(!marker.hidden){
+    const delta=V(b.x-p.x,0,b.z-p.z),ahead=forward();
+    const projected=V(b.x,b.y+3.55,b.z).project(camera);
+    const behind=delta.dot(ahead)<-1;
+    const x=behind?(delta.dot(V(-ahead.z,0,ahead.x))>0?.91:-.91):T.MathUtils.clamp(projected.x,-.91,.91);
+    marker.style.left=50+x*50+'%';
+    marker.style.top=(zoom<3.6&&Math.abs(x)<.19?10:behind?48:T.MathUtils.clamp(50-projected.y*50,21,73))+'%';
+    $('#marker span').textContent=Math.ceil(distance(b,p))+' m';
+  }
+  minimap();
+}
+
+
+function draw(dt){
+  const {world,p,player:h}=g;
+  clock+=dt;
+  const intro=mode==='cinema';
+  if(intro&&g.index===4&&cutEnd===ending)weatherFX.dawn.value=1-cut/3;
   const ahead=forward(),target=p.clone().add(V(0,1.05+.52*T.MathUtils.smoothstep(zoom,2.35,5.1),0));
   const dist=zoom*Math.cos(pitch);
   camera.position.copy(target).addScaledVector(ahead,-dist);
   camera.position.y+=zoom*Math.sin(pitch);
-  // Lift the view over the rails on the two broken crossings.
-  const crossing=T.MathUtils.smoothstep(Math.abs(p.x),3,8)*(1-T.MathUtils.smoothstep(Math.abs(p.x),15,20));
-  camera.position.y+=crossing*1.85;
-  // Shorten the camera boom if a trunk or shrine pillar blocks Ren.
+  const crossing=!g.index?T.MathUtils.smoothstep(Math.abs(p.x),3,8)*(1-T.MathUtils.smoothstep(Math.abs(p.x),15,20)):0;
+  camera.position.y+=crossing*1.85+(g.arena?2.65:g.index?1.08:0);
   const boom=camera.position.clone().sub(target),length=boom.length();
   boom.normalize();
   let clear=length;
@@ -189,34 +338,45 @@ function updateView(){
     if(lateral<o.r+.22)clear=Math.min(clear,Math.max(1.3,along-o.r-.27));
   }
   camera.position.copy(target).addScaledVector(boom,clear);
+  if(intro){
+    target.set(0,g.r.level+1,g.r.arena);
+    camera.position.set(Math.sin(clock*.62)*5,g.r.level+4.5,g.r.arena+6.6);
+  }
   camera.lookAt(target);camera.updateMatrixWorld();
   world.lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p));
   lights.forEach((l,i)=>{l.position.copy(world.lamps[i]);l.intensity=7+Math.sin(clock*5+i)*.32;});
-  for(const b of world.bells)if(b.lit){
-    const age=clock-b.rang;b.moving.rotation.z=.42*Math.exp(-age*1.7)*Math.sin(age*6);
+  for(const b of world.bells){
+    b.aura.visible=b.lit;
+    if(b.lit){
+      const age=g.clock-b.rang;b.moving.rotation.z=.42*Math.exp(-age*1.7)*Math.sin(age*6);
+    }
   }
-  $('#energy').style.width=(100*(1-cool/1.15))+'%';
-  $('#notice').style.opacity=clock<messageEnd?1:0;
-  const b=nearest();
-  marker.hidden=!b;$('#prompt').textContent='';
-  if(!b){if(clock-world.bells.reduce((n,b)=>Math.max(n,b.rang),0)>2.25)menu(true);return;}
-  const v=V(b.x,3.95,b.z).project(camera),d=distance(b);
-  const delta=V(b.x-p.x,0,b.z-p.z);
-  const behind=delta.dot(ahead)<-1;
-  const x=behind?(delta.dot(V(-ahead.z,0,ahead.x))>0?.91:-.91):T.MathUtils.clamp(v.x,-.91,.91);
-  marker.style.left=(50+x*50)+'%';
-  const aboveHead=zoom<3.6&&Math.abs(x)<.19;
-  marker.style.top=(aboveHead?10:behind?48:T.MathUtils.clamp(50-v.y*50,20,73))+'%';
-  $('#marker span').textContent=Math.ceil(d)+' m';
-  if(ground&&Math.abs(Math.abs(p.x)-11)<3.8&&Math.abs(p.z+8)<2)
-    $('#prompt').textContent='Jump or dash across the gap';
-  if(d<2.5&&ground){marker.hidden=true;$('#prompt').textContent=matchMedia('(pointer:coarse)').matches?'Tap Ring':'[ E ]  Ring bell';}
+  for(const n of world.notes){
+    n.object.visible=!g.save.notes.includes(n.id);
+    n.object.rotation.y=clock*1.8;n.object.position.y=n.y+.97+.16*Math.sin(clock*3);
+  }
+  gate.visible=!g.ready;
+  ren.root.position.copy(p);ren.root.rotation.y=g.angle;
+  ren.shadow.visible=g.floor!=null&&!g.grapple;
+  ren.animate(clock,dt,g.vel.length(),!g.ground||!!g.grapple,g.dash>0,{...h,floor:g.floor});
+  if(h.sneak)ren.rig.Spine.rotation.x-=.32;
+  for(const drawEnemy of actors)drawEnemy(clock,dt,camera);
+  damage=Math.max(0,damage-dt*2);$('#wound').style.opacity=damage;
+  moon.intensity=2.32+weatherFX.dawn.value*1.1+(g.index===4&&clock%8<.13?3.8:0);
+  fx.draw(dt);hud();weatherFX.draw(clock,dt);
 }
-let last=performance.now();
 function frame(now){
-  requestAnimationFrame(frame);if(mode!=='playing')return;
-  const dt=Math.min(.07,(now-last)*.001);last=now;
-  for(let left=dt;left>0;left-=1/90)step(Math.min(left,1/90));
-  updateView();render(clock,dt);
+  requestAnimationFrame(frame);
+  if(!g||mode==='loading')return;
+  const dt=Math.min(.075,Math.max(0,(now-last)*.001));last=now;
+  if(mode==='panel')return;
+  if(mode==='cinema'){
+    cut-=dt;if(cut<=0){cutEnd();return;}
+  }else{
+    for(let left=dt;left>0&&mode==='playing';left-=1/90)step(Math.min(left,1/90));
+    audio.tick(g.index,g.arena);
+  }
+  draw(dt);
 }
-restart();requestAnimationFrame(frame);
+await load(existing||fresh(),title);
+requestAnimationFrame(frame);

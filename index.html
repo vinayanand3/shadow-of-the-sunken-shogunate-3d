@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Shadow of the Sunken Shogunate 3D · Sunken Village</title>
+<title>Shadow of the Sunken Shogunate 3D</title>
 <link rel="stylesheet" href="./src/village/style.css">
 </head>
 <body>
@@ -16,15 +16,19 @@
       <path id="petal" d="M0 -5 Q-12 -14 -3 -21 L0 -18 L3 -21 Q12 -14 0 -5"/>
       <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="3.4"/>
     </svg>
-    <div><strong>Sunken Village</strong><div class="meter"><div id="energy"></div></div></div>
+    <div><strong>Sunken Village</strong><div class="meter health"><div id="hp"></div></div><div class="meter"><div id="energy"></div></div><div id="dashbar"></div></div>
   </div>
-  <div class="quest"><span>Ring the village bells</span><div id="bells"><i></i><i></i><i></i></div></div>
+  <div class="quest"><small id="watch"></small><span>Ring the village bells</span><div id="bells"><i></i><i></i><i></i></div></div>
 </header>
 <div id="marker"><b></b><span></span></div>
 <div id="prompt"></div>
 <div id="notice" role="status"></div>
-<footer><span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Dash</span><span><kbd>E</kbd> Ring</span><span><kbd>Esc</kbd> Pause</span></footer>
-<div id="touch"><div id="stick"><div></div></div><button id="dash">Dash</button><button id="jump">Jump</button><button id="ring">Ring</button><button id="pause">Ⅱ</button></div>
-<section id="panel"><small>SHADOW OF THE SUNKEN SHOGUNATE 3D</small><h1>Sunken Village</h1><p>Entering Bellbridge…</p><button hidden>Resume</button></section>
+<div id="wound"></div>
+<div id="status"></div>
+<div id="boss" hidden><span></span><div class="meter health"><div id="resolve"></div></div></div>
+<canvas id="map" width="300" height="300" aria-label="Local map"></canvas>
+<footer></footer>
+<div id="touch"><div id="stick"><div></div></div><button id="dash">Dash</button><button id="jump">Jump</button><button id="ring">Use</button><button id="attack">Strike</button><button id="guard">Parry</button><button id="art">Art</button><button id="sneak">Sneak</button><button id="pause">Ⅱ</button></div>
+<section id="panel"><article><small id="kicker">SHADOW OF THE SUNKEN SHOGUNATE</small><h1>Sunken Village</h1><p>Entering Bellbridge…</p><div id="actions"></div></article></section>
 <script type="module" src="./src/village/game.js"></script>
 </body></html>

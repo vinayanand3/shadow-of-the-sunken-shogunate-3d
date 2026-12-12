@@ -1,8 +1,9 @@
+import {regions,terrain,deckAt,links} from './campaign.js';
 import {turned} from './hd.js';
 import * as T from './vendor/three.module.min.js';
 import {group,box,cyl,mesh,oval,limb,rand,V,paint,unlit,glowTexture} from './art.js';
 
-export function buildVillage(scene,hd){
+export function buildVillage(scene,hd,index=0){
   const root=group(scene),floors=[],posts=[],bells=[],lamps=[];
   const cedar=hd.timber,dark=paint(0x171926,true),brass=paint(0xa08a59,false,45);
   const slate=paint(0x27374e,true,30),trim=paint(0x435774,true);
@@ -147,15 +148,15 @@ export function buildVillage(scene,hd){
       limb(p,dark,pt(i),pt(i+1),.234,.234,8);
     }
   }
-  function bell(x,z,label){
-    const p=group(root,x,0,z);
+  function bell(x,z,label,y=0){
+    const p=group(root,x,y,z);
     for(const s of [-1,1]){
       box(p,hd.post,s*1.55,1.68,0,.28,3.36,.31);
       box(p,hd.granite,s*1.55,.22,0,.51,.44,.54);post(x+s*1.55,z,.22);
       lantern(p,s*1.56,2.34,.44,.76);
     }
     box(p,dark,0,3,0,4.2,.34,.47);roof(p,3.43,5.2,3.6,1.38);
-    const moving=group(scene,x,2.92,z);
+    const moving=group(scene,x,y+2.92,z);
     cyl(moving,hd.timber,0,-.18,0,.063,.063,.36);
     const hoop=new T.TorusGeometry(.12,.038,10,22);
     mesh(moving,hoop,brass,0,-.32,0);
@@ -164,9 +165,10 @@ export function buildVillage(scene,hd){
       [258,85],[261,79],[255,74]],.0079,44,90);
     cyl(moving,dark,0,-1.62,0,.588,.59,.018,32);
     oval(moving,brass,0,-1.72,0,.085,.098,.085);
-    const aura=halo(scene,x,1.95,z+.6,3);aura.visible=false;
-    bells.push({x,z,label,moving,aura,lit:false});post(x,z,.51);
+    const aura=halo(scene,x,y+1.95,z+.6,3);aura.visible=false;
+    bells.push({x,z,y,label,moving,aura,lit:false});post(x,z,.51);
   }
+  if(!index){
   platform(0,18,10,10);bridge(0,5,16,4);gate(0,6.6,4.9);
   platform(0,-8,10,10);bell(0,-10,'Bellbridge');
   for(const s of [-1,1]){
@@ -199,7 +201,7 @@ export function buildVillage(scene,hd){
       box(ruin,hd.coping,x+6.08,7.16,.57,12.16,.47,1.36);
     }
   }
-  house(-2,-30,9,4);house(-10,-22,7,2,.23);house(14,-21,7,2,-.32);
+  house(-2,-48,9,4);house(-14,-24,7,2,.23);house(14,-21,7,2,-.32);
   for(const s of [-1,1]){
     house(s*11,6,6,2,-s*.56);house(s*12,0,5,1,-s*.32);
     house(s*18,8,7,3,-s*.66);house(s*10,20,6,2,-s*2.5);
@@ -222,5 +224,137 @@ export function buildVillage(scene,hd){
     oval(g,hd.granite,0,1.61,0,.108,.116,.108);block(1.731,.008,.075,.08);
     lamps.push(V(x,1.05,z));halo(scene,x,1.05,z,2.7);
   }
-  return {root,posts,floors,bells,lamps,post};
+  }
+  const region=regions[index],{arena,level}=region;
+  floors.forEach(f=>f.y=0);
+  const redBanner=paint(0x962332,true),jade=unlit(0x72ffe0),amber=unlit(0xffd379);
+  for(const f of terrain(index)){
+    const {x,z,w,d,y}=f;
+    if(f.water){floors.push(f);continue;}
+    const start=root.children.length;
+    platform(x,z,w,d);
+    floors.at(-1).y=y;
+    for(const child of root.children.slice(start))child.position.y+=y;
+    if(y>0){
+      const support=group(root,x,y,z);
+      box(support,index===1?hd.stone:hd.post,0,-y/2-1,0,w-.5,y+1,d-.5);
+      if(index===2||index===4){
+        for(const s of [-1,1]){
+          box(support,hd.roof,0,-.52,s*d/2,w+.6,.3,1.4).rotation.x=s*.35;
+          for(let k=0;k<w;k++)box(support,k%3?fire:dark,k-w/2+.5,-1.45,s*(d/2-.19),.7,1,.14);
+        }
+      }
+    }
+    if(index&&z!==arena){
+      for(const s of [-1,1]){
+        const u=x+s*(w/2-.3),v=z-d/2+.3;
+        box(root,hd.post,u,y+.53,v,.15,1.06,.15);
+        lantern(root,u,y+1.3,v,.68);
+      }
+    }
+  }
+  for(const [x,z,y,name] of region.bells||[])bell(x,z,name,y);
+  // Outer retaining walls and a distinct skyline for each watch.
+  if(index===1){
+    const greens=[0x284436,0x375943,0x658252];
+    for(let j=0;j<230;j++){
+      const x=(j%2?1:-1)*(10+rand()*16),z=rand()*81-55,h=10+rand()*15;
+      const stalk=group(root,x,-1,z);
+      stalk.rotation.z=(rand()-.5)*.14;
+      cyl(stalk,pick(greens),0,h/2,0,.065,.188,h,7);
+      for(let k=1;k<h;k+=1.8){
+        cyl(stalk,0x172d29,0,k,0,.192-k*.005,.192-k*.005,.065,7);
+        if(k>5&&rand()<.45){
+          const s=j%2?-1:1;
+          limb(stalk,greens[0],V(0,k,0),V(s*2,k+.64,0),.044,.012,4);
+          for(let a=1;a<7;a++)limb(stalk,pick(greens),V(s*a*.3,k+a*.1,0),V(s*(a*.3+.34),k+a*.1-.35,rand()-.5),.117,.004,4);
+        }
+      }
+    }
+    house(0,arena-17,10,5);
+  }
+  if(index===2){
+    for(let s of [-1,1])for(let j=0;j<7;j++)house(s*22,16-j*10,8,2+j%3,-s*.36);
+    for(let j=0;j<8;j++){
+      const z=12-j*7;
+      const pt=i=>V(i*2.1,9+Math.pow(i/5,2)+j*.33,z);
+      for(let i=-10;i<10;i++){
+        const a=pt(i);
+        limb(root,dark,a,pt(i+1),.033);
+        lantern(root,a.x,a.y-.52,z,.94);
+      }
+    }
+    house(0,-58,12,5);
+  }
+  if(index===3){
+    for(const s of [-1,1]){
+      for(let i=0;i<10;i++){
+        const z=18-i*7;
+        const pier=group(root,s*16,-1,z);
+        box(pier,hd.stone,0,5,0,2,12,2);
+        box(pier,hd.coping,0,9,0,3,1,3);
+        limb(pier,hd.coping,V(0,8,0),V(-s*5,12,0),.83,.83);
+        box(pier,hd.stone,0,4,-3.5,1,13,5.2);
+        for(let k=0;k<4;k++)box(pier,jade,-s*.58,2+k*1.2,-3.5,.07,.1,3.6);
+        if(s===1)box(pier,hd.coping,-16,12,0,34,2,2);
+      }
+    }
+    box(root,slate,0,13,-14,38,2,78);
+    for(let j=0;j<115;j++){
+      const x=rand()*29-14.5,z=rand()*36-21;
+      if(deckAt(floors,x,z)?.water){
+        box(root,cedar,x,-.58,z,.56,.18,.56);
+        box(root,jade,x,-.3,z,.32,.44,.32);
+        box(root,dark,x,-.06,z,.38,.052,.38);
+      }
+    }
+    box(root,hd.stone,0,4,-50,39,16,2);
+  }
+  if(index===4){
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++)house(s*(i===2?24:21),17-i*14,9,3+i,.24*s);
+      for(let j=0;j<11;j++){
+        const z=12-j*5, y=1.03*j;
+        box(root,hd.post,s*15,y,z,.38,23,.38);
+        box(root,j%2?redBanner:dark,s*15,y+7,z,2,6,.1);
+        box(root,brass,s*15,y+8,z+.08,.91,.91,.08).rotation.z=.785;
+      }
+    }
+    house(0,-62,12,7);
+  }
+  const court=group(root,0,level,arena);
+  for(const s of [-1,1]){
+    for(let i=-3;i<=3;i++){
+      box(court,hd.post,s*7.8,.57,i*2,.24,1.16,.24);
+      if(i%2===0)lantern(court,s*7.8,1.56,i*2,.91);
+    }
+    box(court,hd.rail,s*7.8,.93,0,.19,.18,15.8);
+    box(court,hd.post,s*2.45,2,-6.5,.4,4,.4);
+    lantern(court,s*2.45,2.57,-6,.92);
+  }
+  roof(group(court,0,0,-6.5),4,7,3,1.22);
+  box(court,hd.timber,0,3.51,-6.5,6,.34,.5);
+  const crest=mesh(court,new T.RingGeometry(5.5,5.56,72),brass,0,.025,0);
+  crest.rotation.x=-Math.PI/2;
+  for(let i=0;i<8;i++){
+    const a=group(court);a.rotation.y=i*Math.PI/4;
+    box(a,brass,0,.018,5.52,.42,.023,.42).rotation.y=.785;
+  }
+  const rings=links(index,floors);
+  for(const r of rings){
+    const g=group(root,r.x,r.y,r.z);
+    mesh(g,new T.TorusGeometry(.69,.069,8,36),amber,0,2.6,0);
+    mesh(g,new T.TorusGeometry(.82,.02,6,36),brass,0,2.6,0);
+    mesh(g,new T.TorusGeometry(.94,.033,6,32),amber,0,.05,0).rotation.x=Math.PI/2;
+    const mid=V((r.to.x+r.x)/2,Math.max(r.y,r.to.y)+4,(r.to.z+r.z)/2);
+    limb(root,brass,V(r.x,r.y+3.29,r.z),mid,.026);
+  }
+  const notes=region.notes.map(([id,x,z])=>{
+    const y=deckAt(floors,x,z).y,object=group(scene,x,y+1,z);
+    box(object,amber,0,0,0,.38,.46,.04);
+    for(const sign of [-1,1])cyl(object,cedar,0,sign*.24,0,.041,.041,.48).rotation.z=Math.PI/2;
+    box(object,redBanner,0,0,.03,.09,.44,.01);
+    return {x,y,z,id,object};
+  });
+  return {root,posts,floors,bells,lamps,post,rings,notes};
 }
