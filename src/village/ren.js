@@ -10,7 +10,7 @@ const clamp=T.MathUtils.clamp;
 
 let rigFile;
 export async function createRen(scene,hd,foe=null){
-  rigFile??=new GLTFLoader().loadAsync(new URL('./ren.glb',import.meta.url).href);
+  rigFile??=new GLTFLoader().loadAsync(new URL('./ren.glb?v=4e6b16f',import.meta.url).href);
   const model=clone((await rigFile).scene);
   const root=group(scene);
   root.add(model);

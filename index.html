@@ -30,5 +30,18 @@
 <footer></footer>
 <div id="touch"><div id="stick"><div></div></div><button id="dash">Dash</button><button id="jump">Jump</button><button id="ring">Use</button><button id="attack">Strike</button><button id="guard">Parry</button><button id="art">Art</button><button id="blade">Blade</button><button id="sneak">Sneak</button><button id="pause">Ⅱ</button></div>
 <section id="panel"><article><small id="kicker">SHADOW OF THE SUNKEN SHOGUNATE</small><h1>Sunken Village</h1><p>Entering Bellbridge…</p><div id="actions"></div></article></section>
-<script type="module" src="./src/village/game.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./src/village/actors.js": "./src/village/actors.js?v=4e6b16f",
+    "./src/village/combat.js": "./src/village/combat.js?v=4e6b16f",
+    "./src/village/journey.js": "./src/village/journey.js?v=4e6b16f",
+    "./src/village/moonfall.js": "./src/village/moonfall.js?v=4e6b16f",
+    "./src/village/ren.js": "./src/village/ren.js?v=4e6b16f",
+    "./src/village/vfx.js": "./src/village/vfx.js?v=4e6b16f",
+    "./src/village/weather.js": "./src/village/weather.js?v=4e6b16f"
+  }
+}
+</script>
+<script type="module" src="./src/village/game.js?v=4e6b16f"></script>
 </body></html>
