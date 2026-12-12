@@ -28,6 +28,11 @@ export async function createRen(scene,hd,foe=null){
     const source=obj.material;
     const m=surfaces[source.name]?.clone()||new T.MeshPhongMaterial({color:source.color,shininess:14,specular:0x171725});
     m.name=source.name;
+    if(!foe&&source.name==='Hair'){m.map=null;m.color.setHex(0x211b20);}
+    if(!foe&&source.name==='Crimson'){m.color.setHex(0xab6872);m.emissive.setHex(0x300206);}
+    if(['Blue steel','Antique gold'].includes(source.name)){
+      m.specular.setHex(0x827572);m.shininess=38;
+    }
     if(source.name==='Linen'){
       m.color.setHex(0x64779a);m.emissive.setHex(0x050917);
     }
@@ -83,9 +88,12 @@ export async function createRen(scene,hd,foe=null){
     arm:rig['Arm'+key],fore:rig['Forearm'+key],hand:rig['Hand'+key]
   }));
   const costume=foe?null:await moonfall(scene,rig);
-  const tails=(foe?[]:[0,1]).map(()=>{
-    const geo=new T.PlaneGeometry(1,1,1,24);
-    const m=mesh(rig.Spine,geo,hd.scarf,0,.455,.1);
+  const tails=(foe?[]:[0,1,2]).map(i=>{
+    const geo=new T.PlaneGeometry(1,1,4,24);
+    const cloth=i?new T.MeshPhongMaterial({color:0x302c40}):hd.scarf.clone();
+    cloth.side=T.DoubleSide;
+    if(!i){cloth.color.setHex(0xb67480);cloth.emissive.setHex(0x300206);}
+    const m=mesh(i?rig.Head:rig.Spine,geo,cloth,0,i?.185:.455,i?.137:.1);
     m.frustumCulled=false;
     return geo;
   });
@@ -140,8 +148,8 @@ export async function createRen(scene,hd,foe=null){
     const back=lean*.68;
     pose(rig.Spine,-back+.009*breath,-2.1*twist,-.045*swing);
     pose(rig.Head,lean*.84,.95*twist+.048*Math.sin(t*1.42)-.47*turn,.026*swing-.07*turn);
-    pose(rig.Ponytail,-.13*Math.sin(t*3.3)+.23*swing-.35*run-.42*lunge+impact*3.4,
-      .16*Math.cos(t*2.3)+.63*follow,-.25*follow);
+    pose(rig.Ponytail,-.026*Math.sin(t*3.3)+.046*swing-.07*run-.084*lunge+impact*.68,
+      .032*Math.cos(t*2.3)+.126*follow,-.05*follow);
 
     for(const {s,thigh,calf,foot,arm,fore,hand} of pairs){
       // During contact the ankle moves backwards at ground speed. During
@@ -198,11 +206,12 @@ export async function createRen(scene,hd,foe=null){
       const pos=geo.attributes.position;
       for(let k=0;k<=24;k++){
         const u=k/24,wave=u*7-t*5+i*.81;
-        for(let side=0;side<2;side++){
-          const w=(side-.5)*(.105-.059*u);
-          pos.setXYZ(k*2+side,-u*(.58-i*.19)+u*.104*Math.cos(wave)+u*.34*follow,
-            u*(.095*Math.sin(wave)-.29+run*.08-i*.17)-lean*u*.55+w,
-            u*(.44+run*.57+.19*lunge)+w*.35);
+        for(let side=0;side<5;side++){
+          const w=(side/4-.5)*(i?.033:.122)*(1-.23*u);
+          const length=(i===1?.37:i===2?.28:.58)-[0,.05,.028,.072,.019][side]*u**8;
+          pos.setXYZ(k*5+side,u*(-length+.068*Math.cos(wave)+.28*follow),
+            u*(.061*Math.sin(wave)-(i===1?.066:i===2?.174:.23)+run*.08)-lean*u*.45+w,
+            u*((i?.24:.39)+run*.43+.15*lunge)+w*.35);
         }
       }
       pos.needsUpdate=true;geo.computeVertexNormals();

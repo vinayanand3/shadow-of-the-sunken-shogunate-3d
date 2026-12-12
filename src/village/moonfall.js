@@ -4,7 +4,7 @@ import {V,group} from './art.js';
 
 const up=V(0,1,0),Q=()=>new T.Quaternion();
 const smooth=T.MathUtils.smoothstep;
-const socket=V(.315,.502,.192),stowed=Q().setFromUnitVectors(up,V(-.68,-.73,0).normalize());
+const socket=V(-.144,.211,-.196),stowed=Q().setFromUnitVectors(up,V(-.309,-.53,.79).normalize());
 
 // Solve in Spine space. Keep the palm on the prop even as the torso twists.
 function reach(rig,target,axis,key='R',weight=1){
@@ -85,13 +85,16 @@ export async function moonfall(scene,rig){
   const sheath=asset.getObjectByName('Nightfall'),blade=asset.getObjectByName('Moonlight');
   const sword=group(rig.Spine),trail=ribbon(scene);
   sword.add(asset.getObjectByName('Moonfall'),blade);
-  rig.Spine.add(sheath);sheath.position.copy(socket);sheath.quaternion.copy(stowed);
+  rig.Pelvis.add(sheath);sheath.position.copy(socket);sheath.quaternion.copy(stowed);
   const shine=[];
   for(const item of [sheath,sword])item.traverse(m=>{
     if(!m.isMesh)return;
-    const {color,name}=m.material;
+    const {name}=m.material;
+    const color=m.material.color.clone();
+    if(name==='Gilt')color.setHex(0xad7f45);
+    if(name==='Silk'||name==='Braid')color.setHex(0x862733);
     m.material=new T.MeshPhongMaterial({color,side:T.DoubleSide,emissive:color,
-      emissiveIntensity:name==='Gilt'?.47:.12,specular:0xc8edff,shininess:52});
+      emissiveIntensity:name==='Gilt'?.47:.12,specular:0x776a65,shininess:52});
     if(name==='Moon'||name==='Light')shine.push([m.material,name==='Light'?1.15:.53]);
   });
   let draw=1,blocking=0,support=1;
@@ -122,11 +125,13 @@ export async function moonfall(scene,rig){
     hand.lerp(V(.024,.337,-.437),blocking);
     dir.lerp(V(-.81,.58,-.16),blocking).normalize();
     const move=smooth(draw,.28,1);
-    const start=socket.clone().addScaledVector(V(.68,.73,0),.28*smooth(draw,0,.4));
+    const home=rig.Spine.worldToLocal(rig.Pelvis.localToWorld(socket.clone()));
+    const carry=rig.Spine.getWorldQuaternion(Q()).invert().multiply(rig.Pelvis.getWorldQuaternion(Q())).multiply(stowed);
+    const start=home.clone().addScaledVector(up.clone().applyQuaternion(carry),-.26*smooth(draw,0,.4));
     const target=start.lerp(hand,move);
-    target.y+=.27*Math.sin(move*Math.PI);
+    target.y+=.12*Math.sin(move*Math.PI);
     target.z-=.2*Math.sin(move*Math.PI);
-    sword.quaternion.copy(stowed).slerp(Q().setFromUnitVectors(up,dir),move);
+    sword.quaternion.copy(carry).slerp(Q().setFromUnitVectors(up,dir),move);
     const axis=up.clone().applyQuaternion(sword.quaternion);
     const grip=smooth(draw,0,.21);
     target.lerp(V(.312,-.192,-.105),1-grip);
@@ -144,7 +149,7 @@ export async function moonfall(scene,rig){
       target.lerp(desired,both);
     }
     const palm=reach(rig,target,axis);
-    sword.position.copy(socket).lerp(palm.addScaledVector(axis,-upper),grip);
+    sword.position.copy(home).lerp(palm.addScaledVector(axis,-upper),grip);
     if(both>0){
       const contact=sword.position.clone().addScaledVector(axis,lower);
       // Correct the offset from the hand bone to the curled fingers.

@@ -8,7 +8,7 @@ const joints=['Pelvis','Lumbar','Spine','Head','Ponytail'];
 for(const side of ['L','R']){
   for(const part of ['Hem','Thigh','Calf','Foot','Arm','Forearm','Hand'])joints.push(part+side);
 }
-for(const name of ['ren','guard','pilgrim']){
+for(const name of ['ren','guard','pilgrim','scout']){
   const file=await readFile(new URL('../src/village/'+name+'.glb',import.meta.url));
   const glb=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'');
   const root=glb.scene;

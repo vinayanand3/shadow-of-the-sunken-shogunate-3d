@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ren · Shadow of the Sunken Shogunate</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 49% 36%,#eee3cb,#b3a389 65%,#746452);color:#261e19;font:16px Georgia,serif}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:4%;right:4%;display:flex;justify-content:space-between;align-items:start;pointer-events:none}
+header{top:5%}footer{bottom:4%;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-weight:400;letter-spacing:.05em;font-size:clamp(40px,6vw,94px);margin:0}
+small{font:600 11px system-ui;letter-spacing:.23em}
+nav{display:flex;gap:3px;pointer-events:auto}
+a,button{background:#efe4cecf;border:1px solid #5e4c3c77;color:inherit;font:15px Georgia;padding:11px 16px;cursor:pointer;text-decoration:none;pointer-events:auto}
+button:hover,a:hover,button[aria-pressed=true]{background:#571d25;color:#fff2d5}
+#status{position:fixed;top:45%;width:100%;text-align:center;pointer-events:none}
+@media(max-width:700px){header{top:2%}footer{justify-content:center;bottom:2%}button,a{padding:9px 11px}small{font-size:9px}}
+</style>
+<header><div><small>THE SUNKEN SHOGUNATE</small><h1>Ren</h1></div><a href="./">Play game ↗</a></header>
+<div id="status">Loading the model…</div>
+<footer>
+<nav id="views" aria-label="View"><button aria-pressed="true">Front</button><button>Back</button><button>Portrait</button><button>Rotate</button></nav>
+<nav id="poses" aria-label="Animation"><button aria-pressed="true">Rest</button><button>Ready</button><button>Guard</button><button>Run</button></nav>
+</footer>
+<script type="importmap">{"imports":{"./src/village/moonfall.js":"./src/village/moonfall.js?v=silk1"}}</script>
+<script type="module" src="./src/village/portrait.js?v=silk1"></script>
+</html>

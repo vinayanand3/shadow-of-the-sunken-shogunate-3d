@@ -51,7 +51,7 @@ export async function enemyModel(layer,hd,e,index){
   const style=e.boss?['warden','abbot','matron','weaver','lord'][index]:e.role;
   const heavy=['warden','sentinel','lord'].includes(style);
   const kasa=['monk','abbot','archer','weaver','ronin'].includes(style);
-  const profile=heavy?'guard':kasa?'pilgrim':'ren';
+  const profile=heavy?'guard':kasa?'pilgrim':'scout';
   const model=await createRen(layer,hd,{...e,profile}),{rig,root}=model;
   const colors={scout:0x283450,sentinel:0x434f65,monk:0xb46e28,archer:0x377173,ronin:0x944729,tengu:0x82264f,
     warden:0x365475,abbot:0xe1a237,matron:0xe93c65,weaver:0x41dbca,lord:0xb0152b};

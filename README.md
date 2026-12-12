@@ -2,6 +2,8 @@
 
 **[Play the campaign on GitHub Pages](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/)** in a WebGL 2 browser.
 
+[Inspect Ren in 3D](https://vinayanand3.github.io/shadow-of-the-sunken-shogunate-3d/ren.html) with a rotating view, portrait close-up and four animation previews. Drag to turn him and scroll to zoom.
+
 One year after the flood, Ren returns to ring the bells that never warned the valley. This standalone Three.js adaptation of the [HD game](https://github.com/vinayanand3/shadow-of-the-sunken-shogunate) condenses its locations into five connected chapters. Each has three bells and a guardian. Recover all twelve Drowned Letters for an additional epilogue.
 
 | Chapter | Route |
@@ -47,5 +49,5 @@ Run `node tools/rig-check.mjs` to check all character skins and joints. Run `nod
 
 - [Campaign](src/village/campaign.js), [journey](src/village/journey.js) and [combat](src/village/combat.js) define progression and encounters.
 - [World](src/village/village.js), [weather](src/village/weather.js) and [HD artwork](src/assets/) supply the scenery and lighting.
-- [Ren](src/village/ren.js) and [actors](src/village/actors.js) use three distinct Blender models with a shared skeleton layout. The [Blender source and build instructions](tools/ren3d/) are included.
+- [Ren](src/village/ren.js) and [actors](src/village/actors.js) use four distinct Blender models with a shared skeleton layout. The [Blender source and build instructions](tools/ren3d/) are included.
 - Three.js r170 and its bundled utilities are distributed under the [MIT license](src/village/vendor/LICENSE).
