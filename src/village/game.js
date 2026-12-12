@@ -13,6 +13,7 @@ import {buildVillage} from './village.js';
 import {weather} from './weather.js';
 import {plant} from './trees.js';
 import {createRen} from './ren.js';
+import {dress} from './study-materials.js?v=study1';
 
 const $=q=>document.querySelector(q);
 const panel=$('#panel'),marker=$('#marker');
@@ -37,9 +38,10 @@ const weatherFX=weather(scene,renderer,camera),audio=sound();
 const lights=Array.from({length:5},()=>{
   const l=new T.PointLight(0xff8544,7,5.3,1.7);scene.add(l);return l;
 });
-const ren=await createRen(scene,hd).catch(error=>{
+const ren=await createRen(scene,hd,null,'ren3').catch(error=>{
   $('section p').textContent='Could not load Ren. Reload to try again.';throw error;
 });
+dress(ren.root);
 const sweep=crescent(scene);
 const vfx=spectacle(scene,ren,camera);
 let g,layer,actors,fx,gate,mode='loading',last=0,zoom=4.65,clock=0,until=0,damage=0;

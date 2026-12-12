@@ -8,17 +8,17 @@ To regenerate both the source and game asset from the project root on macOS, run
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python tools/ren3d/build.py
 ```
 
-The default profile builds Ren. Append `-- Scout`, `-- Guard` or `-- Pilgrim` after `build.py` to regenerate the hooded, armored and robed characters separately. Each profile writes its own editable Blender file and matching lowercase GLB. Run `node tools/rig-check.mjs` to check the 19 required joints and weights of all four exports.
+The default profile builds the previous Ren for comparison. Append `-- Ren3` for the playable character. Append `-- Scout`, `-- Guard` or `-- Pilgrim` after `build.py` to regenerate the hooded, armored and robed characters separately. Each profile writes its own editable Blender file and matching lowercase GLB. Run `node tools/rig-check.mjs` to check the shared joints and weights of all five exports and the additional finger joints on Ren 3.0.
 
 Lumbar and Spine share a pivot to keep the original accessory sockets aligned. HemL and HemR move the split panels. The runtime solves both arms against the Moonfall mesh in the ready pose, during attacks and while guarding. Running and jumping blend out the supporting arm.
 
 The script saves the Blender project before applying subdivision and combining the meshes for the GLB export. When exporting manual changes, preserve bone names, material names and rest axes. Export with skinning enabled and Y up.
 
-## Ren 3.0 study
+## Playable Ren 3.0
 
-The [comparison viewer](../../ren.html#compare) places the current player on the left and the study on the right. The campaign continues to load `ren.glb`. Open [Ren3.blend](Ren3.blend) to edit the study. The file opens in a posed A stance. Clear the pose before editing the bind mesh.
+The [comparison viewer](../../ren.html#compare) places the previous Ren on the left and the current player on the right. The campaign loads `ren3.glb`. Open [Ren3.blend](Ren3.blend) to edit the player. The file opens in a posed A stance. Clear the pose before editing the bind mesh.
 
-Append `-- Ren3` to the Blender command above to rebuild just this version. The builder runs [study.py](study.py) for the new surfaces and writes [ren3.glb](../../src/village/ren3.glb) with the common skeleton and 20 extra finger joints. Digit indices 0 through 4 run from index to little finger, then thumb. The viewer generates material maps in [study-materials.js](../../src/village/study-materials.js) and animates the fingers and cloth at runtime. The Blender scene and GLB contain base materials. The viewer adds the separate Moonfall asset.
+Append `-- Ren3` to the Blender command above to rebuild just this version. The builder runs [study.py](study.py) for the new surfaces and writes [ren3.glb](../../src/village/ren3.glb) with the common skeleton and 20 extra finger joints. Digit indices 0 through 4 run from index to little finger, then thumb. The game and viewer generate material maps in [study-materials.js](../../src/village/study-materials.js) and animate the fingers and cloth at runtime. The Blender scene and GLB contain base materials. Both add the separate Moonfall asset.
 
 ## Moonfall
 
