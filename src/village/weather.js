@@ -1,3 +1,4 @@
+import {bloom} from './bloom.js';
 import * as T from './vendor/three.module.min.js';
 import {V,rand,glowTexture} from './art.js';
 
@@ -10,6 +11,7 @@ float noise(vec2 p){
 float fbm(vec2 p){return noise(p)*.54+noise(p*2.2)*.26+noise(p*5.1)*.13+noise(p*11.)*.07;}
 `;
 export function weather(scene,renderer,camera){
+  const render=bloom(renderer);
   const time={value:0},farMap={value:null},tint={value:V(1,1,1)},dawn={value:0};
   const panoramas=new Map();
   const sky=new T.Mesh(new T.SphereGeometry(150,48,32),new T.ShaderMaterial({
@@ -104,7 +106,7 @@ export function weather(scene,renderer,camera){
     renderer.setRenderTarget(target);renderer.render(scene,mirror);
     water.visible=rain.visible=petals.visible=true;
     sky.position.copy(camera.position);
-    renderer.setRenderTarget(null);renderer.render(scene,camera);
+    render(scene,camera);
   };
   return {draw,region,dawn};
 }

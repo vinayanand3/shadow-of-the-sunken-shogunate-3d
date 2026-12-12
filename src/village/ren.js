@@ -59,21 +59,29 @@ export async function createRen(scene,hd,foe=null){
   }));
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
-  let stride=0,run=0,flight=0,lunge=0;
+  let brace=0,coil=0,stride=0,run=0,flight=0,lunge=0;
   function animate(t,dt,speed,air,dash,combat={}){
     run=T.MathUtils.damp(run,Math.min(speed/4.6,1),18,dt);
     flight=T.MathUtils.damp(flight,Number(air),19,dt);
     lunge=T.MathUtils.damp(lunge,Number(dash),24,dt);
     stride=(stride+Math.min(speed,5.4)*dt/2.72)%1;
     const swing=Math.cos(tau*(stride+.09))*run;
-    const breath=Math.sin(t*2.6);
-    const height=mix(.892+.003*breath,.856-.034*Math.cos(2*tau*(stride-.13)),run)-.136*lunge;
-    rig.Pelvis.position.set(.017*(1-run)+.02*swing,height,0);
-    const twist=.13*swing-.172*(1-run);
+    const breath=Math.sin(t*2.6+(foe?foe.home.x*.73+foe.home.z:0));
+    const attack=combat.attack||0;
+    const u=attack?1-attack/(combat.art?.66:.36):0;
+    const force=Math.sin(Math.PI*u);
+    const side=combat.combo===2?-1:1;
+    const turn=side*Math.sin(u*tau);
+    brace=T.MathUtils.damp(brace,combat.guard||combat.wind||combat.sneak?1:0,12,dt);
+    coil=T.MathUtils.damp(coil,force,23,dt);
+    const settle=(1-run)*(.008*breath+.009*Math.sin(t*1.32));
+    const height=mix(.892+.003*breath,.856-.034*Math.cos(2*tau*(stride-.13)),run)-.136*lunge-.068*brace-.072*coil;
+    rig.Pelvis.position.set(.017*(1-run)+.028*swing+settle+.034*turn,height,-.043*coil);
+    const twist=.145*swing-(.145+.065*brace)*(1-run)+.12*turn;
     pose(rig.Pelvis,0,twist,.018*swing);
-    const lean=.172+.25*run+.46*lunge;
+    const lean=.119+.28*run+.46*lunge+.06*brace-.015*breath;
     pose(rig.Spine,-lean+.009*breath,-2.1*twist,-.045*swing);
-    pose(rig.Head,lean*.84,.95*twist+.034*Math.sin(t*1.42),.026*swing);
+    pose(rig.Head,lean*.84,.95*twist+.048*Math.sin(t*1.42)-.47*turn,.026*swing-.07*turn);
     pose(rig.Ponytail,.1*Math.sin(t*3.3)+.18*swing+.25*run,.18*Math.cos(t*2.3));
 
     for(const {s,thigh,calf,foot,arm,fore,hand} of pairs){
@@ -83,14 +91,15 @@ export async function createRen(scene,hd,foe=null){
       const u=clamp((phase-.26)/.74,0,1);
       const lift=Math.sin(Math.PI*u);
       const forward=phase<.26?.354-2.72*phase:-.353+.707*(1-Math.cos(u*Math.PI))*.5-.19*Math.sin(tau*u);
-      const reach=mix(s*.158,forward,run);
+      const reach=mix(s*(.123+.063*brace+.097*coil)-.043*coil,forward,run);
       const rise=height-.08-run*lift*lift*(.36+.16*Math.cos(Math.PI*u));
       const length=clamp(Math.hypot(reach,rise),.16,.8649);
       const bend=Math.acos(clamp((length*length-.445**2-.42**2)/(2*.445*.42),-1,1));
       const hip=Math.atan2(reach,rise)+Math.atan2(.42*Math.sin(bend),.445+.42*Math.cos(bend));
-      const a=mix(hip,s===1?1.31:.12,flight);
-      const k=mix(bend,s===1?1.36:1.08,flight);
-      pose(thigh,a,0,s*mix(.148,.035,run));
+      const liftOff=combat.art?force:0;
+      const a=mix(hip,s===1?1.31:.12,Math.max(liftOff,flight));
+      const k=mix(bend,s===1?1.36:1.08,Math.max(liftOff,flight));
+      pose(thigh,a,0,s*mix(.126+.054*brace+.067*coil,.035,run));
       pose(calf,-k);
       pose(foot,k-a-.67*lift*run-.34*flight,s*.12*(1-run),s*.067*(1-run));
       const pump=-s*swing;
@@ -99,7 +108,6 @@ export async function createRen(scene,hd,foe=null){
       pose(fore,.79-.13*s+.034*breath+run*(.59+.18*pump+.13*s)-.45*lunge-.26*flight);
       pose(hand,-.19+.1*pump,0,.11*s);
     }
-    const attack=combat.attack||0;
     if(foe&&(attack||combat.wind)){
       const cut=Math.sin(Math.min(1,attack/.36)*Math.PI);
       const side=combat.combo===1?-1:1;
@@ -110,10 +118,8 @@ export async function createRen(scene,hd,foe=null){
       }
     }
     if(costume){
-      const u=attack?1-attack/(combat.art?.66:.36):0;
-      const turn=(combat.combo===2?-1:1)*Math.sin(u*tau);
-      const force=Math.sin(u*Math.PI);
-      pose(rig.Spine,-lean-.2*force-(combat.sneak?.32:0),-2.1*twist-.44*turn,-.045*swing+.09*turn);
+
+      pose(rig.Spine,-lean-.16*force-.19*(combat.sneak?brace:0),-2.1*twist+.55*turn,-.045*swing+.12*turn);
       if(attack||combat.guard){
         pose(rig.ArmL,combat.guard?.58:-.22-.5*force,0,-.48-.42*force);
         pose(rig.ForearmL,combat.guard?1.03:.87);

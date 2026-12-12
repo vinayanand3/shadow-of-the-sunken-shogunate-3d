@@ -7,11 +7,19 @@ const gold=0xe7b967,iron=0x20273d;
 function guardian(layer,rig,index){
   const relic=group(rig.HandR,-.016,.083,0);
   const ember=unlit(0xff632a),trail=ribbon(layer,true);
+  ember.color.multiplyScalar(2.4);
   cyl(relic,iron,0,.36,0,.032,.025,1.16);
   for(const y of [-.19,.124,.65,.93])cyl(relic,gold,0,y,0,.046,.046,.052);
   if(index===0){
     for(let j=0;j<6;j++)cyl(relic,j%2?iron:0x534256,0,.68+j*.076,0,.137,.142,.08,8);
-    for(let j=0;j<4;j++)cyl(relic,j===3?ember:gold,0,.65+j*.16,0,.149,.149,.023,8);
+    for(let j=0;j<4;j++)cyl(relic,gold,0,.65+j*.16,0,.149,.149,.023,12);
+    cyl(relic,iron,0,1.156,0,.103,.143,.05,12);
+    cyl(relic,ember,0,1.184,0,.061,.073,.012,12);
+    for(let j=0;j<8;j++){
+      const a=(j+.5)*Math.PI/4;
+      const inset=box(relic,j%2?gold:ember,.134*Math.sin(a),.89,.134*Math.cos(a),.023,.43,.012);
+      inset.rotation.y=a;
+    }
   }else if(index===1||index===3){
     for(let i=0;i<3;i++){
       const halo=mesh(relic,new T.TorusGeometry(.176,.015,6,28),i?gold:ember,0,.974,0);
@@ -30,7 +38,8 @@ function guardian(layer,rig,index){
   }
   return (e,dt)=>{
     const u=e.timer?1-e.timer/e.duration:e.swipe?1-e.swipe/.36:0;
-    const swing=e.timer?u:e.swipe?1-u:0;
+    const eased=u*u*(3-2*u);
+    const swing=e.timer?eased:e.swipe?1-eased:0;
     const a=[.5,1.2,.25,1.43,.83][index];
     rig.ArmR.rotation.set(Math.PI+.37+swing*1.65,-a*swing,.34+Math.sin(u*Math.PI)*.35,'ZXY');
     rig.ForearmR.rotation.x=.83-.49*swing;
@@ -50,12 +59,12 @@ export async function enemyModel(layer,hd,e,index){
     if(!o.isSkinnedMesh)return;
     const m=o.material;
     if(m.map===hd.linen.map||m.map===hd.pants.map||m.map===hd.scarf.map){
-      m.map=null;m.color.setHex(dye);m.emissive.setHex(0);
+      m.color.setHex(dye).multiplyScalar(2.1);m.emissive.setHex(0);
     }
     mats.push([m,m.emissive.clone()]);
   });
   const relic=e.boss?guardian(layer,rig,index):null;
-  let fall=0;
+  let fall=0,recoil=0;
   const head=rig.Head,body=rig.Spine;
   const kasa=['monk','abbot','archer','weaver','ronin'].includes(style);
   if(kasa){
@@ -67,13 +76,20 @@ export async function enemyModel(layer,hd,e,index){
     if(style!=='scout')for(const s of [-1,1])
       limb(head,gold,V(0,.192,-.168),V(s*.19,.41,-.152),.04,.004);
   }
-  box(head,unlit(e.boss?0xffcc55:0xff5353),0,.136,-.128,.132,.018,.021);
+  for(const sign of [-1,1]){
+    const eye=oval(head,unlit(e.boss?0xffca76:0xff8678),sign*.036,.138,-.124,.019,.005,.006);
+    eye.rotation.z=sign*.18;
+  }
   if(e.boss||style==='sentinel'){
     for(const s of [-1,1])for(let i=0;i<3;i++){
-      const plate=box(body,i===1?dye:iron,s*(.228+i*.014),.416-i*.055,0,.205,.064,.279);
+      const plate=oval(body,i===1?dye:iron,s*(.218+i*.019),.395-i*.043,0,.111,.056,.132);
       plate.rotation.z=-s*.27;
     }
-    for(let i=0;i<4;i++)box(body,iron,0,.153+i*.058,-.116,.339,.051,.075);
+    for(let i=0;i<4;i++){
+      const y=.16+i*.057;
+      oval(body,iron,0,y,-.065,.168+i*.011,.061,.103);
+      oval(body,i===3?gold:dye,0,y-.024,-.073,.168+i*.011,.029,.1);
+    }
     box(body,gold,0,.279,-.17,.093,.093,.02).rotation.z=.785;
   }
   if(style==='tengu'||style==='matron')for(const s of [-1,1])for(let i=0;i<6;i++)
@@ -93,10 +109,16 @@ export async function enemyModel(layer,hd,e,index){
     root.visible=model.shadow.visible=fall<1;
 
     warn.visible=e.timer>0&&e.hp>0;
-    bar.visible=e.hp>0&&(e.alert>0||e.hp<e.max);
+
+    bar.visible=!e.boss&&e.hp>0&&(e.alert>0||e.hp<e.max);
     if(!root.visible){relic?.(e,dt);return;}
     root.position.set(e.x,e.y,e.z);root.rotation.y=e.facing;
     model.animate(clock,dt,e.moving?2.6:0,false,false,{floor:e.y,wind:e.timer>0,attack:e.swipe});
+    const impact=Math.max(0,1-Math.abs(e.flash-.062)*12);
+    recoil=T.MathUtils.damp(recoil,fall?0:impact,24,dt);
+    body.rotation.x+=recoil*.24;
+    body.rotation.z+=recoil*(e.turn%2?.09:-.09);
+    rig.Head.rotation.x+=recoil*.13;
     if(e.stun)body.rotation.x=-.89;
     if(fall){
       root.rotation.x=-1.48*T.MathUtils.smoothstep(fall,0,.75);
@@ -106,7 +128,7 @@ export async function enemyModel(layer,hd,e,index){
     }
     relic?.(e,dt);
     for(const [mat,c] of mats){
-      mat.emissive.copy(c).addScalar(e.flash*2.6);
+      mat.emissive.copy(c).addScalar(.12*recoil);
       mat.emissive.r+=fall*fall;
     }
     bar.position.set(e.x,e.y+scale*2.15,e.z);bar.quaternion.copy(camera.quaternion);

@@ -95,7 +95,8 @@ export async function moonfall(scene,rig){
   return (dt,h,run,swing,air)=>{
     const attack=h.attack>0,art=h.art&&attack;
     const u=attack?1-h.attack/(art?.66:.36):0;
-    const swingTime=art?(u<.48?smooth(u,.05,.47):1-smooth(u,.49,.89)):smooth(u,.12,.73);
+    const returning=art&&u>.5;
+    const swingTime=smooth(art?(returning?(u-.5)*2:u*2):u,.055,.8);
     const weight=smooth(u,0,.16)*(1-smooth(u,art?.88:.73,1));
     const speed=attack||h.guard?18:2.1;
     draw=T.MathUtils.clamp(draw+(h.sheathed?-1:1)*dt*speed,0,1);
@@ -103,10 +104,10 @@ export async function moonfall(scene,rig){
     const hand=V(.43,-.045+.047*swing,-.265+.27*run);
     const dir=V(.86,-.39+.21*air,.06+.88*run);
     if(attack){
-      const high=h.combo===0&&!art;
-      const arc=(swingTime-.5)*(art?4.75:2.87)*(h.combo===2?1:-1);
-      const x=high?.14:Math.sin(arc),y=high?Math.cos(swingTime*2.46):.36-swingTime*.66;
-      const z=high?-Math.sin(swingTime*2.46):-Math.cos(arc);
+      const sign=art?(returning?-1:1):h.combo===2?1:-1;
+      const arc=(swingTime-.5)*(art?4.8:3.55)*sign;
+      const tilt=art?(returning?-.54:.31):[.52,-.24,-.44][h.combo];
+      const x=Math.sin(arc)*Math.cos(tilt),y=Math.sin(arc)*Math.sin(tilt),z=-Math.cos(arc);
       hand.lerp(V(.166+.32*x,.27+.41*y,-.45+.13*(1+z)),weight);
       dir.lerp(V(x,y,z),weight);
     }
@@ -126,7 +127,7 @@ export async function moonfall(scene,rig){
     blade.visible=draw>.035;
     blade.scale.y=smooth(draw,0,.56);
     blade.position.y=.176*(1-blade.scale.y);
-    for(const [mat,base] of shine)mat.emissiveIntensity=base+weight*.66+blocking*.58;
-    trail(sword,attack&&u<.84&&draw>.6,dt,art);
+    for(const [mat,base] of shine)mat.emissiveIntensity=base+weight*2.18+blocking*.58;
+    trail(sword,attack&&u>.07&&u<.79&&draw>.6,dt,art);
   };
 }

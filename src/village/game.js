@@ -1,3 +1,4 @@
+import {crescent} from './crescent.js';
 import {spectacle} from './vfx.js';
 import {bake,group,box,unlit} from './art.js';
 import {regions,saveKey,readSave,fresh,distance} from './campaign.js';
@@ -39,6 +40,7 @@ const lights=Array.from({length:5},()=>{
 const ren=await createRen(scene,hd).catch(error=>{
   $('section p').textContent='Could not load Ren. Reload to try again.';throw error;
 });
+const sweep=crescent(scene);
 const vfx=spectacle(scene,ren,camera);
 let g,layer,actors,fx,gate,mode='loading',last=0,zoom=5.1,clock=0,until=0,damage=0;
 let yaw=0,pitch=.105,stickX=0,stickY=0,drag,stickId,cut=0,cutEnd;
@@ -357,7 +359,7 @@ function draw(dt){
   camera.position.copy(target).addScaledVector(ahead,-dist);
   camera.position.y+=zoom*Math.sin(pitch);
   const crossing=!g.index?T.MathUtils.smoothstep(Math.abs(p.x),3,8)*(1-T.MathUtils.smoothstep(Math.abs(p.x),15,20)):0;
-  camera.position.y+=crossing*1.85+(g.arena?2.65:g.index?1.08:0);
+  camera.position.y+=crossing*1.85+(g.arena?1.95:g.index?1.08:0);
   vfx.update(dt,g,target,ahead);
   const boom=camera.position.clone().sub(target),length=boom.length();
   boom.normalize();
@@ -389,6 +391,10 @@ function draw(dt){
   }
   gate.visible=!g.ready;
   ren.root.position.copy(p);ren.root.rotation.y=g.angle;
+  if(h.attack&&!h.art){
+    const drive=Math.sin(Math.PI*(1-h.attack/.36))**2;
+    ren.root.position.addScaledVector(V(-Math.sin(g.angle),0,-Math.cos(g.angle)),drive*.19);
+  }
   if(h.art&&h.attack){
     const t=1-h.attack/.66;
     ren.root.position.y+=.79*Math.sin(Math.PI*t);
@@ -397,6 +403,7 @@ function draw(dt){
   ren.shadow.visible=g.floor!=null&&!g.grapple;
   ren.animate(clock,dt,g.vel.length(),!g.ground||!!g.grapple,g.dash>0,{...h,floor:g.floor});
 
+  sweep(ren.root,h);
   for(const drawEnemy of actors)drawEnemy(clock,dt,camera);
   damage=Math.max(0,damage-dt*2);$('#wound').style.opacity=damage;
   moon.intensity=2.32+weatherFX.dawn.value*1.1+(g.index===4&&clock%8<.13?3.8:0);

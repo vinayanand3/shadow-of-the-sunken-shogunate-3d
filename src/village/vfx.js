@@ -115,23 +115,30 @@ export function spectacle(scene,ren,camera){
     root.add(m);m.visible=false;flares.push(m);
   }
   let next=0,flash=0,slot=0,echoTime=0,ghost=0,shake=0,wide=0,lines=0,stop=0;
-  let embers=null;
+  const contacts=[];
+  const flashLight=new T.PointLight(0xffab4b,0,5.2,1.7);
+  scene.add(flashLight);
+  let embers=null,focus=0;
   const speed=document.querySelector('#speed');
   camera.layers.enable(1);root.traverse(o=>o.layers.set(1));
   function burst(p,color,count){
     const m=flares[flash++%flares.length];
     m.visible=true;m.material.color.setHex(color);m.material.opacity=1;
-    m.position.set(p.x,p.y+.99,p.z);m.scale.setScalar(count*.19);
+    m.position.set(p.x,p.y+.99,p.z);m.scale.setScalar(count*.135);
+    m.material.color.multiplyScalar(2.4);
+    flashLight.color.setHex(color);flashLight.intensity=10;
+    flashLight.position.copy(m.position);
+    flashLight.position.lerp(camera.position,.07);
     for(let j=0;j<count;j++){
       const s=sparks[next++%sparks.length],a=Math.random()*6.283,r=1+Math.random()*5;
       s.v.set(Math.cos(a)*r,Math.random()*7-1.3,Math.sin(a)*r);
-      s.m.position.copy(m.position);s.m.material.color.setHex(j%4?color:0xfffbdc);
+      s.m.position.copy(m.position);s.m.material.color.setHex(j%4?color:0xfffbdc).multiplyScalar(3.2);
       s.m.visible=true;s.age=.21+Math.random()*.31;
     }
   }
   return {
     reset(){
-      embers=null;
+      embers=null;contacts.length=0;focus=flashLight.intensity=0;
       stop=shake=wide=lines=echoTime=0;
       for(const m of flares)m.visible=false;
       for(const s of sparks)s.m.visible=false;
@@ -141,7 +148,11 @@ export function spectacle(scene,ren,camera){
     event(kind,p,r,g){
       const h=g.player;
       const art=kind==='art',hero=art&&p===g.p,slam=kind==='impact'&&r>=4;
-      const finisher=kind==='hit'&&h.combo===0&&h.attack>0;
+      if(kind==='hit'&&h.attack>0&&!h.guard){
+        // Preserve the combat simulation, time the visual accent to contact.
+        contacts.push({point:V(p.x,p.y+(p.boss?.28:0),p.z),delay:h.art?.14:.127,heavy:h.combo===2||h.art});
+        return;
+      }
       if(slam||art)scars[slot++%3].show(p,r,g.world.floors,hero);
       if(kind==='hit'||kind==='counter'||kind==='vanish'||art||slam){
         burst(p,slam||art&&!hero?0xff5b1e:0xffbf46,kind==='hit'?14:30);
@@ -150,10 +161,22 @@ export function spectacle(scene,ren,camera){
       if(kind==='vanish'&&p.boss)embers={p:V(p.x,p.y-.56,p.z),time:.79};
       if(kind==='dash'){echoTime=.23;ghost=0;}
       if(motion.matches)return;
-      if(kind==='dash'||finisher||kind==='counter'||hero)lines=1;
-      if(finisher||kind==='counter'||hero)stop=hero?.06:.044;
+      if(kind==='dash'||kind==='counter'||hero)lines=1;
+      if(kind==='counter')stop=.044;
     },
     update(dt,g,target,ahead){
+      flashLight.intensity*=Math.exp(-dt*16);
+      for(let i=contacts.length-1;i>=0;i--){
+        const hit=contacts[i];
+        if((hit.delay-=dt)>0)continue;
+        contacts.splice(i,1);
+        burst(hit.point,0xffad36,hit.heavy?40:23);
+        if(!motion.matches){
+          stop=hit.heavy?.052:.025;
+          shake=hit.heavy?.155:.084;
+          if(hit.heavy)lines=.79;
+        }
+      }
       if(embers&&(embers.time-=dt)<=0){
         burst(embers.p,0xff7624,42);
         embers=null;
@@ -164,6 +187,14 @@ export function spectacle(scene,ren,camera){
       const art=h.art&&h.attack?Math.sin(Math.PI*h.attack/.66):0;
       const dash=Math.sin(Math.PI*g.dash/.255);
       const cam=motion.matches?0:1;
+      const close=g.arena&&g.p.distanceTo(V(b.x,b.y,b.z))<4.2;
+      focus=T.MathUtils.damp(focus,close?1:0,5,dt);
+      const accent=h.attack&&!h.art?Math.sin(h.attack/.36*Math.PI):0;
+      const side=V(-ahead.z,0,ahead.x);
+      camera.position.addScaledVector(side,cam*(focus*1.75+accent*.4));
+      camera.position.y-=cam*(focus*.79+accent*.24);
+      camera.position.addScaledVector(ahead,cam*(focus*.42+accent*.32));
+      if(close)target.lerp(V(b.x,b.y+1.13,b.z),.28*focus*cam);
       camera.fov=T.MathUtils.damp(camera.fov,56+cam*(dash*10+wide*6-art*7),16,dt);
       camera.updateProjectionMatrix();
       camera.position.addScaledVector(ahead,cam*(art*1.15-wide*1.5));

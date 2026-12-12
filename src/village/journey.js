@@ -158,6 +158,11 @@ export class Journey{
       if(this.clock>(this.warning||0)){this.events.notice('Restore all three bells to enter');this.warning=this.clock+3;}
     }
     if(this.arena){
+      const b=this.boss,d=distance(b,p);
+      if(!this.dash&&p.y<b.y+1.2&&d<1.22){
+        const a=d>.01?Math.atan2(p.x-b.x,p.z-b.z):b.facing+Math.PI;
+        p.x=b.x+1.22*Math.sin(a);p.z=b.z+1.22*Math.cos(a);
+      }
       p.x=clamp(p.x,-7.25,7.25);p.z=clamp(p.z,this.r.arena-7.15,edge-.35);
     }
     let f=deckAt(world.floors,p.x,p.z);

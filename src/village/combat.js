@@ -83,9 +83,12 @@ function resolve(e,g){
   const {player:h,p,save}=g;
   e.swipe=.36;e.cooldown=e.boss?(e.phase===2?.58:1):1.44;
   if(e.kind==='charge'){
-    const floor=deckAt(g.world.floors,e.target.x,e.target.z);
-    if(floor&&Math.abs(floor.y-e.y)<.8&&(!e.boss||distance(e.target,e.home)<7.8)){
-      e.x=e.target.x;e.z=e.target.z;
+    // Keep the marked impact point, stop the attacker short of its center.
+    const gap=Math.min(distance(e,e.target),e.boss?1.55:1.07);
+    const x=e.target.x+gap*Math.sin(e.facing),z=e.target.z+gap*Math.cos(e.facing);
+    const floor=deckAt(g.world.floors,x,z);
+    if(floor&&Math.abs(floor.y-e.y)<.8&&(!e.boss||distance({x,z},e.home)<7.8)){
+      e.x=x;e.z=z;
     }
   }
   g.effect('impact',e.target,e.radius);
@@ -132,6 +135,7 @@ export function fight(g,dt){
     if(e.timer)continue;
     const follow=e.alert>0&&distance(p,e.home)<(e.boss?12:8);
     const goal=follow?p:{x:e.home.x+1.5*Math.sin(clock*.72+e.max),z:e.home.z};
+    if(follow&&d>.1)e.facing=toward(e,p);
     if(distance(e,goal)<(follow?1.55:.14))continue;
     e.facing=toward(e,goal);
     const speed=dt*(follow?e.speed:.92);

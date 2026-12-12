@@ -33,6 +33,10 @@ Touch controls include a left stick, camera drag and action buttons. Rest unseen
 
 Progress saves in this browser on this site. Use the map to revisit unlocked regions from their entrances. Starting a new journey replaces your save after confirmation.
 
+## Graphics
+
+The game uses moving lights and animated gold arcs for Ren’s attacks. Desktop browsers with floating-point render targets add HDR bloom. Touch-first devices and browsers without that support use the lighter direct rendering path. Both paths retain the combat lighting, trails and impact timing.
+
 ## Run locally
 
 Run `python3 tools/serve.py` from the project root and open [localhost](http://127.0.0.1:8000/). The repository includes the runtime, models and artwork. GitHub Pages serves the root of main directly.
