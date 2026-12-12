@@ -1,0 +1,118 @@
+{
+ "width": 1947,
+ "height": 370,
+ "props": {
+  "brazierLit": {
+   "rect": [
+    0,
+    0,
+    148,
+    295
+   ]
+  },
+  "stoneLantern": {
+   "rect": [
+    152,
+    0,
+    161,
+    287
+   ]
+  },
+  "templeBell": {
+   "rect": [
+    317,
+    0,
+    181,
+    285
+   ]
+  },
+  "ropeLadder": {
+   "rect": [
+    502,
+    0,
+    171,
+    274
+   ]
+  },
+  "lanternLit": {
+   "rect": [
+    677,
+    0,
+    125,
+    270
+   ]
+  },
+  "lanternCut": {
+   "rect": [
+    806,
+    0,
+    126,
+    270
+   ]
+  },
+  "jizoShrine": {
+   "rect": [
+    936,
+    0,
+    178,
+    257
+   ]
+  },
+  "cherryBranch": {
+   "rect": [
+    1118,
+    0,
+    211,
+    233
+   ]
+  },
+  "grappleRing": {
+   "rect": [
+    1333,
+    0,
+    150,
+    230
+   ]
+  },
+  "brazierUnlit": {
+   "rect": [
+    1487,
+    0,
+    147,
+    202
+   ]
+  },
+  "scrollPickup": {
+   "rect": [
+    1638,
+    0,
+    199,
+    131
+   ]
+  },
+  "shuriken": {
+   "rect": [
+    1841,
+    0,
+    102,
+    101
+   ]
+  },
+  "flamingArrow": {
+   "rect": [
+    0,
+    299,
+    208,
+    71
+   ]
+  },
+  "kunai": {
+   "rect": [
+    212,
+    299,
+    175,
+    38
+   ]
+  }
+ }
+}
